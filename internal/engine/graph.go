@@ -14,6 +14,7 @@ const End = "__end__"
 var (
 	ErrStepLimit    = errors.New("실행 단계 한도를 넘었다")
 	ErrThreadExists = errors.New("이미 기록이 있는 thread 다")
+	ErrThreadNotFound = errors.New("기록이 없는 thread 다")
 )
 
 // Node 는 상태를 받아 새 상태를 돌려주는 함수.
@@ -121,11 +122,34 @@ func (c *Compiled[S]) Invoke(ctx context.Context, threadID string, state S) (S, 
 	if prev != nil {
 		return state, fmt.Errorf("thread %q: %w", threadID, ErrThreadExists)
 	}
+	return c.run(ctx, threadID, c.entry, 0, state)
+}
 
-	cur := c.entry
-	step := 0
+// Resume 은 마지막 체크포인트에서 이어서 실행한다.
+// 실패했거나 중간에 멈춘 실행은 "다음에 실행할 노드"부터 다시 돌고, 이미 끝난 실행은 마지막 상태를 그대로 돌려준다. 
+func (c *Compiled[S]) Resume(ctx context.Context, threadID string) (S, error) {
+	var state S
+	cp, err := c.saver.LoadLatest(ctx, threadID)
+	if err != nil {
+		return state, err
+	}
+	if cp == nil {
+		return state, fmt.Errorf("thread %q: %w", threadID, ErrThreadNotFound)
+	}
+	if err := json.Unmarshal(cp.State, &state); err != nil {
+		return state, fmt.Errorf("저장된 상태를 읽지 못했다: %w", err)
+	}
+	if cp.Status == StatusDone {
+		return state, nil
+	}
+	return c.run(ctx, threadID, cp.NextNode, cp.Step, state)
+}
+
+// run 은 cur 노드부터 End 까지 돌린다. step 은 지금까지 저장된 체크포인트 번호다.
+func (c *Compiled[S]) run(ctx context.Context, threadID, cur string, step int, state S) (S, error) {
+	ran := 0 // 이번 호출에서 실행한 노드 수 (MaxStep 검사용)
 	for cur != End {
-		if step >= c.MaxSteps {
+		if ran >= c.MaxSteps {
 			return state, c.fail(ctx, threadID, step+1, cur, state, ErrStepLimit)
 		}
 		newState, err := c.nodes[cur](ctx, state)
@@ -140,6 +164,7 @@ func (c *Compiled[S]) Invoke(ctx context.Context, threadID string, state S) (S, 
 		}
 
 		step++
+		ran++
 		status := StatusRunning
 		nextName := next
 		if next == End {

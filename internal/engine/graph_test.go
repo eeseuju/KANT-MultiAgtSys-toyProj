@@ -195,3 +195,68 @@ func TestCompileErrors(t *testing.T) {
 		})
 	}
 }
+
+// flaky 는 b 노드가 failures 번 실패한 뒤 성공하는 그래프다.
+func flaky(failures *int) *Graph[counter] {
+	g := NewGraph[counter]()
+	g.AddNode("a", step("a"))
+	g.AddNode("b", func(ctx context.Context, s counter) (counter, error) {
+		if *failures > 0 {
+			*failures--
+			return s, errors.New("일시적 오류")
+		}
+		return step("b")(ctx, s)
+	})
+	g.AddNode("c", step("c"))
+	g.AddEdge("a", "b")
+	g.AddEdge("b", "c")
+	g.AddEdge("c", End)
+	g.SetEntry("a")
+	return g
+}
+
+func TestResumeAfterFailure(t *testing.T) {
+	failures := 1
+	saver := NewMemorySaver()
+	c := compile(t, flaky(&failures), saver)
+	ctx := context.Background()
+
+	if _, err := c.Invoke(ctx, "t1", counter{}); err == nil {
+		t.Fatal("첫 실행은 실패해야 한다")
+	}
+	got, err := c.Resume(ctx, "t1")
+	if err != nil {
+		t.Fatalf("이어서 실행 실패: %v", err)
+	}
+	if got.N != 3 || !slices.Equal(got.Trace, []string{"a", "b", "c"}) {
+		t.Fatalf("결과가 예상과 다름: %+v", got)
+	}
+
+	cps, _ := saver.List(ctx, "t1")
+	wantNodes := []string{"a", "b", "b", "c"}
+	wantStatus := []Status{StatusRunning, StatusFailed, StatusRunning, StatusDone}
+	if len(cps) != 4 {
+		t.Fatalf("체크포인트 개수: %d", len(cps))
+	}
+	for i, cp := range cps {
+		if cp.Step != i+1 || cp.Node != wantNodes[i] || cp.Status != wantStatus[i] {
+			t.Errorf("%d번째 체크포인트가 예상과 다름: %+v", i, cp)
+		}
+	}
+
+	// 이미 끝난 실행을 다시 Resume 해도 같은 결과이고 기록은 늘지 않는다.
+	again, err := c.Resume(ctx, "t1")
+	if err != nil || again.N != 3 {
+		t.Fatalf("끝난 실행의 Resume: %v %+v", err, again)
+	}
+	if cps, _ := saver.List(ctx, "t1"); len(cps) != 4 {
+		t.Fatalf("기록이 늘어남: %d", len(cps))
+	}
+}
+
+func TestResumeUnknownThread(t *testing.T) {
+	c := compile(t, line(), NewMemorySaver())
+	if _, err := c.Resume(context.Background(), "없는 thread"); !errors.Is(err, ErrThreadNotFound) {
+		t.Fatalf("ErrThreadNotFound 이어야 한다: %v", err)
+	}
+}

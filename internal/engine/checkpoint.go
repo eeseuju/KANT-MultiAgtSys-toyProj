@@ -11,7 +11,6 @@ type Status string
 
 const (
 	StatusRunning Status = "running"
-	StatusPaused  Status = "paused" // U03 에서 사용
 	StatusDone    Status = "done"
 	StatusFailed  Status = "failed"
 )
