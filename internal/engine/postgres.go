@@ -42,10 +42,10 @@ func (p *PostgresSaver) Save(ctx context.Context, cp Checkpoint) error {
 		`INSERT INTO checkpoints (thread_id, step, node, next_node, status, state)
 		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6::jsonb)`,
 		cp.ThreadID, cp.Step, cp.Node, cp.NextNode, string(cp.Status), string(cp.State))
-		if err != nil {
-			return fmt.Errorf("체크포인트 저장 실패 (thread %q, step %d): %w", cp.ThreadID, cp.Step, err)
-		}
-		return nil
+	if err != nil {
+		return fmt.Errorf("체크포인트 저장 실패 (thread %q, step %d): %w", cp.ThreadID, cp.Step, err)
+	}
+	return nil
 }
 
 const selectCols = `SELECT thread_id, step, node, COALESCE(next_node, ''), status, state FROM checkpoints`

@@ -12,12 +12,12 @@ import (
 const End = "__end__"
 
 var (
-	ErrStepLimit    = errors.New("실행 단계 한도를 넘었다")
-	ErrThreadExists = errors.New("이미 기록이 있는 thread 다")
+	ErrStepLimit      = errors.New("실행 단계 한도를 넘었다")
+	ErrThreadExists   = errors.New("이미 기록이 있는 thread 다")
 	ErrThreadNotFound = errors.New("기록이 없는 thread 다")
 )
 
-// Node 는 상태를 받아 새 상태를 돌려주는 함수.
+// Node 는 상태를 받아 변경분(patch)을 돌려주는 함수. SetMerge 가 없으면 변경분이 곧 새 상태다.
 type Node[S any] func(ctx context.Context, state S) (S, error)
 
 // Router 는 상태를 보고 다음 노드 이름(또는 End)을 고르는 함수.
@@ -41,11 +41,14 @@ type Graph[S any] struct {
 	edges map[string]edge[S]
 	entry string
 	errs  []error
+	merge MergeFunc[S]
 }
 
 func NewGraph[S any]() *Graph[S] {
 	return &Graph[S]{nodes: map[string]Node[S]{}, edges: map[string]edge[S]{}}
 }
+
+func (g *Graph[S]) SetMerge(f MergeFunc[S]) { g.merge = f }
 
 func (g *Graph[S]) AddNode(name string, n Node[S]) {
 	if name == End {
@@ -84,6 +87,7 @@ type Compiled[S any] struct {
 	entry    string
 	saver    Checkpointer
 	MaxSteps int // 한 번의 Invoke 에서 실행할 노드 수의 상한 (무한 루프 방지)
+	merge    MergeFunc[S]
 }
 
 // Compile 은 설계도를 검사하고 실행 가능한 그래프를 만든다.
@@ -110,7 +114,11 @@ func (g *Graph[S]) Compile(saver Checkpointer) (*Compiled[S], error) {
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
-	return &Compiled[S]{nodes: g.nodes, edges: g.edges, entry: g.entry, saver: saver, MaxSteps: 25}, nil
+	merge := g.merge
+	if merge == nil {
+		merge = replace[S]
+	}
+	return &Compiled[S]{nodes: g.nodes, edges: g.edges, entry: g.entry, saver: saver, merge: merge, MaxSteps: 25}, nil
 }
 
 // Invoke 는 새 실행(thread)을 시작 노드부터 끝까지 돌린다.
@@ -126,7 +134,7 @@ func (c *Compiled[S]) Invoke(ctx context.Context, threadID string, state S) (S, 
 }
 
 // Resume 은 마지막 체크포인트에서 이어서 실행한다.
-// 실패했거나 중간에 멈춘 실행은 "다음에 실행할 노드"부터 다시 돌고, 이미 끝난 실행은 마지막 상태를 그대로 돌려준다. 
+// 실패했거나 중간에 멈춘 실행은 "다음에 실행할 노드"부터 다시 돌고, 이미 끝난 실행은 마지막 상태를 그대로 돌려준다.
 func (c *Compiled[S]) Resume(ctx context.Context, threadID string) (S, error) {
 	var state S
 	cp, err := c.saver.LoadLatest(ctx, threadID)
@@ -152,11 +160,11 @@ func (c *Compiled[S]) run(ctx context.Context, threadID, cur string, step int, s
 		if ran >= c.MaxSteps {
 			return state, c.fail(ctx, threadID, step+1, cur, state, ErrStepLimit)
 		}
-		newState, err := c.nodes[cur](ctx, state)
+		patch, err := c.nodes[cur](ctx, state)
 		if err != nil {
 			return state, c.fail(ctx, threadID, step+1, cur, state, fmt.Errorf("노드 %q: %w", cur, err))
 		}
-		state = newState
+		state = c.merge(state, patch)
 
 		next := c.edges[cur].next(state)
 		if _, known := c.nodes[next]; next != End && !known {
@@ -194,3 +202,9 @@ func (c *Compiled[S]) fail(ctx context.Context, threadID string, step int, node 
 	saveErr := c.save(ctx, threadID, step, node, node, StatusFailed, state)
 	return errors.Join(cause, saveErr)
 }
+
+// MergeFunc 는 현재 상태에 노드의 변경분을 합쳐 새 상태를 만든다. 리듀서들을 모아 놓은 함수다.
+type MergeFunc[S any] func(cur, patch S) S
+
+// replace 는 기본 합치기: 변경분이 새 상태가 된다.
+func replace[S any](cur, patch S) S { return patch }

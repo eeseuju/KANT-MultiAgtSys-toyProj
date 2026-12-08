@@ -260,3 +260,67 @@ func TestResumeUnknownThread(t *testing.T) {
 		t.Fatalf("ErrThreadNotFound 이어야 한다: %v", err)
 	}
 }
+
+// bag 은 리듀서를 시험하기 위한 상태다. Items 는 이어 붙이고 Label 은 값이 있을 때만 덮어쓴다.
+type bag struct {
+	Items []string `json:"items"`
+	Label string   `json:"label"`
+}
+
+func mergeBag(cur, patch bag) bag {
+	return bag{
+		Items: Append(cur.Items, patch.Items),
+		Label: ReplaceNonZero(cur.Label, patch.Label),
+	}
+}
+
+// add 는 변경분(patch)만 돌려주는 노드를 만든다. 현재 상태를 복사해서 돌려주지 않는다.
+func add(item, label string) Node[bag] {
+	return func(ctx context.Context, s bag) (bag, error) {
+		return bag{Items: []string{item}, Label: label}, nil
+	}
+}
+
+func TestMergeReducer(t *testing.T) {
+	g := NewGraph[bag]()
+	g.AddNode("a", add("a", "first"))
+	g.AddNode("b", add("b", "")) // Label 은 바꾸지 않는다
+	g.AddNode("c", add("c", "last"))
+	g.AddEdge("a", "b")
+	g.AddEdge("b", "c")
+	g.AddEdge("c", End)
+	g.SetEntry("a")
+	g.SetMerge(mergeBag)
+
+	saver := NewMemorySaver()
+	c, err := g.Compile(saver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Invoke(context.Background(), "t1", bag{Items: []string{"start"}, Label: "init"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Items, []string{"start", "a", "b", "c"}) || got.Label != "last" {
+		t.Fatalf("합친 결과가 예상과 다름: %+v", got)
+	}
+
+	// 두 번째 노드 뒤 체크포인트: Label 은 첫 노드의 값이 유지돼야 한다.
+	cps, _ := saver.List(context.Background(), "t1")
+	var mid bag
+	if err := json.Unmarshal(cps[1].State, &mid); err != nil || mid.Label != "first" || len(mid.Items) != 3 {
+		t.Fatalf("중간 체크포인트: %v %+v", err, mid)
+	}
+}
+
+func TestDefaultMergeReplaces(t *testing.T) {
+	g := NewGraph[bag]()
+	g.AddNode("a", add("a", ""))
+	g.AddEdge("a", End)
+	g.SetEntry("a")
+	c, _ := g.Compile(NewMemorySaver())
+	got, _ := c.Invoke(context.Background(), "t1", bag{Items: []string{"start"}, Label: "init"})
+	if !slices.Equal(got.Items, []string{"a"}) || got.Label != "" {
+		t.Fatalf("SetMerge 가 없으면 변경분이 곧 새 상태: %+v", got)
+	}
+}
