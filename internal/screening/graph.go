@@ -5,28 +5,31 @@ import "hrscreener/internal/engine"
 // 노드 이름들.
 const (
 	NodeSupervisor = "main_supervisor"
-	NodeCollect    = "collect_resume"
-	NodeTech       = "tech_review"
-	NodeHR         = "hr_review"
+	NodeVerify     = "verify_team"
+	NodeDebate     = "debate_team"
+	NodeTeams      = "teams"
 	NodeConsensus  = "consensus"
 	NodePublish    = "publish_notion"
 )
 
-// 그래프를 만든다.
-//	main_supervisor → collect_resume → tech_review → hr_review → consensus → publish_notion → END
+// NewGraph 는 심사 그래프를 만든다.
+// verify_team(서브그래프)과 debate_team(토론)은 서로 기다리지 않고 동시에 실행된다. (teams 로 묶임)
+//
+//	main_supervisor → teams[ verify_team ∥ debate_team ] → consensus → publish_notion → END
 func NewGraph(d Deps) *engine.Graph[CandidateScreeningState] {
+	if d.Salary == nil {
+		d.Salary = NoSalaryChecker{}
+	}
 	g := engine.NewGraph[CandidateScreeningState]()
 	g.AddNode(NodeSupervisor, MainSupervisor)
-	g.AddNode(NodeCollect, d.CollectResume)
-	g.AddNode(NodeTech, d.TechReview)
-	g.AddNode(NodeHR, d.HRReview)
+	engine.AddSubgraph(g, NodeVerify, d.verifyGraph(), verifyToInner, verifyToPatch)
+	g.AddNode(NodeDebate, d.DebateTeam)
+	engine.AddParallel(g, NodeTeams, NodeVerify, NodeDebate)
 	g.AddNode(NodeConsensus, d.Consensus)
 	g.AddNode(NodePublish, d.PublishNotion)
 
-	g.AddEdge(NodeSupervisor, NodeCollect)
-	g.AddEdge(NodeCollect, NodeTech)
-	g.AddEdge(NodeTech, NodeHR)
-	g.AddEdge(NodeHR, NodeConsensus)
+	g.AddEdge(NodeSupervisor, NodeTeams)
+	g.AddEdge(NodeTeams, NodeConsensus)
 	g.AddEdge(NodeConsensus, NodePublish)
 	g.AddEdge(NodePublish, engine.End)
 

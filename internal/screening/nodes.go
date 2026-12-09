@@ -18,6 +18,9 @@ type Deps struct {
 	Llm       llm.Llm
 	Source    source.Source
 	Publisher publish.Publisher
+	Salary    SalaryChecker
+
+	DebateRounds int // 토론 라운드 수. 0 이면 기본값(2)
 }
 
 // 허용되는 최종 판정.
@@ -34,65 +37,9 @@ func MainSupervisor(ctx context.Context, s CandidateScreeningState) (CandidateSc
 	return CandidateScreeningState{}, nil
 }
 
-// CollectResume 은 이력서를 읽고 핵심 사실을 뽑는다. (서브 그래프)
-func (d Deps) CollectResume(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
-	text, err := d.Source.Read(ctx, s.ResumePath)
-	if err != nil {
-		return CandidateScreeningState{}, err
-	}
-	var facts map[string]any
-	if err := d.askJSON(ctx, "facts", text, &facts); err != nil {
-		return CandidateScreeningState{}, err
-	}
-	patch := CandidateScreeningState{ResumeFacts: facts}
-	if name, ok := facts["name"].(string); ok {
-		patch.ApplicantName = name
-	}
-	if years, ok := facts["years_of_exp"].(float64); ok {
-		patch.YearsOfExp = int(years)
-	}
-	return patch, nil
-}
-
-// TechReview 는 실무 기술 리드의 평가 (HR 담당과 토론)
-func (d Deps) TechReview(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
-	review, err := d.review(ctx, "tech", s)
-	if err != nil {
-		return CandidateScreeningState{}, err
-	}
-	return CandidateScreeningState{
-		TechReview: review,
-		DebateLog:  []Message{{Speaker: "tech", Content: fmt.Sprint(review["comment"])}},
-	}, nil
-}
-
-// HRReview 는 HR 담당관의 평가.
-func (d Deps) HRReview(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
-	review, err := d.review(ctx, "hr", s)
-	if err != nil {
-		return CandidateScreeningState{}, err
-	}
-	return CandidateScreeningState{
-		HRReview:  review,
-		DebateLog: []Message{{Speaker: "hr", Content: fmt.Sprint(review["comment"])}},
-	}, nil
-}
-
-func (d Deps) review(ctx context.Context, prompt string, s CandidateScreeningState) (map[string]any, error) {
-	text, err := d.Source.Read(ctx, s.ResumePath)
-	if err != nil {
-		return nil, err
-	}
-	facts, _ := json.Marshal(s.ResumeFacts)
-	var review map[string]any
-	if err := d.askJSON(ctx, prompt, "지원 직무: "+s.TargetRole+"\n추출된 사실: "+string(facts)+"\n\n이력서:\n"+text, &review); err != nil {
-		return nil, err
-	}
-	return review, nil
-}
-
 // Consensus 는 두 평가를 보고 단일 판정과 면접 질문을 만든다. (충돌 탐지와 재심의 루프가 붙는다.)
 func (d Deps) Consensus(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
+	facts, _ := json.Marshal(s.ResumeFacts)
 	tech, _ := json.Marshal(s.TechReview)
 	hr, _ := json.Marshal(s.HRReview)
 	var out struct {
@@ -101,7 +48,7 @@ func (d Deps) Consensus(ctx context.Context, s CandidateScreeningState) (Candida
 		ConflictReasons    []string `json:"conflict_reasons"`
 		InterviewQuestions []string `json:"interview_questions"`
 	}
-	if err := d.askJSON(ctx, "consensus", "실무 평가: "+string(tech)+"\nHR 평가: "+string(hr), &out); err != nil {
+	if err := d.askJSON(ctx, "consensus", "추출된 사실: "+string(facts)+"\n실무 평가: "+string(tech)+"\nHR 평가: "+string(hr), &out); err != nil {
 		return CandidateScreeningState{}, err
 	}
 	// LLM 의 답은 믿지 않고 확인한다.
@@ -131,7 +78,7 @@ func (d Deps) PublishNotion(ctx context.Context, s CandidateScreeningState) (Can
 func dossierMarkdown(s CandidateScreeningState) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 심사 결과: %s (%s)\n\n", s.ApplicantName, s.TargetRole)
-	fmt.Fprintf(&b, "| 항목 | 내용 |\n|---|---|\n| 최종 판정 | %s |\n| 경력 | %d년 |\n| 합의 여부 | %t |\n\n", s.FinalDecision, s.YearsOfExp, s.IsConsensus)
+	fmt.Fprintf(&b, "| 항목 | 내용 |\n|---|---|\n| 최종 판정 | %s |\n| 경력 | %d년 |\n| 합의 여부 | %t |\n| 연봉 사전 검증 | %v |\n\n", s.FinalDecision, s.YearsOfExp, s.IsConsensus, s.ResumeFacts["salary_check"])
 	b.WriteString("## 평가 코멘트\n\n")
 	for _, m := range s.DebateLog {
 		fmt.Fprintf(&b, "- **%s**: %s\n", m.Speaker, m.Content)
@@ -174,7 +121,7 @@ func (d Deps) askJSON(ctx context.Context, name, user string, out any) error {
 	return nil
 }
 
-// parseJSON 은 답에서 바깥쪽 { ... } 만 잘라 해석한다. 모델이 '''json 같은 표시를 붙여도 견딘다.
+// parseJSON 은 답에서 바깥쪽 { ... } 만 잘라 해석한다. 모델이 ```json 같은 표시를 붙여도 견딘다.
 func parseJSON(text string, out any) error {
 	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
 	if start < 0 || end < start {

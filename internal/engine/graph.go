@@ -37,11 +37,12 @@ func (e edge[S]) next(state S) string {
 
 // Graph 는 컴파일 전의 그래프 설계도.
 type Graph[S any] struct {
-	nodes map[string]Node[S]
-	edges map[string]edge[S]
-	entry string
-	errs  []error
-	merge MergeFunc[S]
+	nodes     map[string]Node[S]
+	edges     map[string]edge[S]
+	entry     string
+	errs      []error
+	merge     MergeFunc[S]
+	parallels map[string][]branch[S]
 }
 
 func NewGraph[S any]() *Graph[S] {
@@ -82,12 +83,13 @@ func (g *Graph[S]) SetEntry(name string) { g.entry = name }
 
 // Compiled 는 검사를 마친 실행 가능한 그래프.
 type Compiled[S any] struct {
-	nodes    map[string]Node[S]
-	edges    map[string]edge[S]
-	entry    string
-	saver    Checkpointer
-	MaxSteps int // 한 번의 Invoke 에서 실행할 노드 수의 상한 (무한 루프 방지)
-	merge    MergeFunc[S]
+	nodes     map[string]Node[S]
+	edges     map[string]edge[S]
+	entry     string
+	saver     Checkpointer
+	MaxSteps  int // 한 번의 Invoke 에서 실행할 노드 수의 상한 (무한 루프 방지)
+	merge     MergeFunc[S]
+	parallels map[string][]branch[S]
 }
 
 // Compile 은 설계도를 검사하고 실행 가능한 그래프를 만든다.
@@ -118,7 +120,8 @@ func (g *Graph[S]) Compile(saver Checkpointer) (*Compiled[S], error) {
 	if merge == nil {
 		merge = replace[S]
 	}
-	return &Compiled[S]{nodes: g.nodes, edges: g.edges, entry: g.entry, saver: saver, merge: merge, MaxSteps: 25}, nil
+	return &Compiled[S]{nodes: g.nodes, edges: g.edges, entry: g.entry, saver: saver, merge: merge, parallels: g.parallels, MaxSteps: 25}, nil
+
 }
 
 // Invoke 는 새 실행(thread)을 시작 노드부터 끝까지 돌린다.
@@ -160,7 +163,14 @@ func (c *Compiled[S]) run(ctx context.Context, threadID, cur string, step int, s
 		if ran >= c.MaxSteps {
 			return state, c.fail(ctx, threadID, step+1, cur, state, ErrStepLimit)
 		}
-		patch, err := c.nodes[cur](ctx, state)
+
+		var patch S
+		var err error
+		if bs, ok := c.parallels[cur]; ok {
+			patch, err = c.runParallel(ctx, threadID, cur, bs, &step, state)
+		} else {
+			patch, err = c.nodes[cur](ctx, state)
+		}
 		if err != nil {
 			return state, c.fail(ctx, threadID, step+1, cur, state, fmt.Errorf("노드 %q: %w", cur, err))
 		}

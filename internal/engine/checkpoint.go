@@ -23,6 +23,7 @@ type Checkpoint struct {
 	NextNode string          `json:"next_node"` // 다음에 실행할 노드. 빈 문자열이면 끝
 	Status   Status          `json:"status"`
 	State    json.RawMessage `json:"state"` // 그 시점 상태를 JSON 으로 저장한 것
+	Patch    json.RawMessage `json:"patch,omitempty"`
 }
 
 // Checkpointer 는 체크포인트를 저장하고 읽는 약속(인터페이스).

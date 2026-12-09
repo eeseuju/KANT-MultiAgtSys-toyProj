@@ -112,3 +112,34 @@ func TestPostgresResumeAfterRestart(t *testing.T) {
 		}
 	}
 }
+
+func TestPostgresPatchRoundTrip(t *testing.T) {
+	saver, db := testSaver(t)
+	ctx := context.Background()
+	id := uniqueThread(t, db)
+
+	branch := Checkpoint{ThreadID: id, Step: 1, Node: "teams/a", NextNode: "teams", Status: StatusRunning,
+		State: json.RawMessage(`{"n":0}`), Patch: json.RawMessage(`{"n":5}`)}
+	plain := Checkpoint{ThreadID: id, Step: 2, Node: "teams", NextNode: "", Status: StatusDone, State: json.RawMessage(`{"n":5}`)}
+	for _, cp := range []Checkpoint{branch, plain} {
+		if err := saver.Save(ctx, cp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := saver.List(ctx, id)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("목록: %v %+v", err, all)
+	}
+	var p counter
+	if err := json.Unmarshal(all[0].Patch, &p); err != nil || p.N != 5 {
+		t.Fatalf("patch 복원: %v %s", err, all[0].Patch)
+	}
+	if all[1].Patch != nil {
+		t.Fatalf("patch 가 없는 기록은 nil 이어야 한다: %s", all[1].Patch)
+	}
+}
+
+func TestPostgresParallelResume(t *testing.T) {
+	saver, db := testSaver(t)
+	parallelResumeScenario(t, saver, uniqueThread(t, db))
+}

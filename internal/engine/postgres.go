@@ -15,11 +15,15 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 	next_node	TEXT,
 	status		TEXT		NOT NULL,
 	state		JSONB		NOT NULL,
+	patch		JSONB,
 	created_at	TIMESTAMPTZ NOT NULL DEFAULT now(),
 	PRIMARY KEY (thread_id, step)
-	)`
+)`
 
-// PostgresSaver 는 체크포인트를 PostgreSQL 에 저장하는 CHeckpointer
+// addPatchColumn 은 U08 이전에 만든 테이블에 patch 열을 더한다. 이미 있으면 아무 일도 하지 않는다.
+const addPatchColumn = `ALTER TABLE checkpoints ADD COLUMN IF NOT EXISTS patch JSONB`
+
+// PostgresSaver 는 체크포인트를 PostgreSQL 에 저장하는 Checkpointer
 type PostgresSaver struct {
 	db *sql.DB
 }
@@ -28,39 +32,44 @@ var _ Checkpointer = (*PostgresSaver)(nil)
 
 func NewPostgresSaver(db *sql.DB) *PostgresSaver { return &PostgresSaver{db: db} }
 
-// Migrate 는 checkpoints 테이블이 없으면 만든다. 여러 번 불러도 안전하다.
+// Migrate 는 checkpoints 테이블이 없으면 만들고, 오래된 테이블에는 patch 열을 더한다. 여러 번 불러도 안전하다.
 func (p *PostgresSaver) Migrate(ctx context.Context) error {
-	if _, err := p.db.ExecContext(ctx, schema); err != nil {
-		return fmt.Errorf("checkpoints 테이블 준비 실패: %w", err)
+	for _, q := range []string{schema, addPatchColumn} {
+		if _, err := p.db.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("checkpoints 테이블 준비 실패: %w", err)
+		}
 	}
 	return nil
 }
 
 func (p *PostgresSaver) Save(ctx context.Context, cp Checkpoint) error {
-	//next_node 가 빈 문자열이면 NULL 로 저장한다. (종료)
+	// next_node, patch 가 비어 있으면 NULL 로 저장한다.
 	_, err := p.db.ExecContext(ctx,
-		`INSERT INTO checkpoints (thread_id, step, node, next_node, status, state)
-		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6::jsonb)`,
-		cp.ThreadID, cp.Step, cp.Node, cp.NextNode, string(cp.Status), string(cp.State))
+		`INSERT INTO checkpoints (thread_id, step, node, next_node, status, state, patch)
+		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6::jsonb, NULLIF($7, '')::jsonb)`,
+		cp.ThreadID, cp.Step, cp.Node, cp.NextNode, string(cp.Status), string(cp.State), string(cp.Patch))
 	if err != nil {
 		return fmt.Errorf("체크포인트 저장 실패 (thread %q, step %d): %w", cp.ThreadID, cp.Step, err)
 	}
 	return nil
 }
 
-const selectCols = `SELECT thread_id, step, node, COALESCE(next_node, ''), status, state FROM checkpoints`
+const selectCols = `SELECT thread_id, step, node, COALESCE(next_node, ''), status, state, COALESCE(patch::text, '') FROM checkpoints`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanCheckpoint(s scanner) (Checkpoint, error) {
 	var cp Checkpoint
-	var status string
+	var status, patch string
 	var state []byte
-	if err := s.Scan(&cp.ThreadID, &cp.Step, &cp.Node, &cp.NextNode, &status, &state); err != nil {
+	if err := s.Scan(&cp.ThreadID, &cp.Step, &cp.Node, &cp.NextNode, &status, &state, &patch); err != nil {
 		return cp, err
 	}
 	cp.Status = Status(status)
 	cp.State = state
+	if patch != "" {
+		cp.Patch = []byte(patch)
+	}
 	return cp, nil
 }
 
