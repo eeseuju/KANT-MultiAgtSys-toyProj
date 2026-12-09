@@ -28,6 +28,9 @@ var decisions = []string{"합격", "불합격", "조건부합격"}
 
 // MainSupervisor 는 입력을 확인한다. (재심의 때 되돌아오는 곳이다.)
 func MainSupervisor(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
+	if s.ThreadID == "" {
+		return CandidateScreeningState{}, errors.New("ThreadID 가 비어 있다")
+	}
 	if s.ResumePath == "" {
 		return CandidateScreeningState{}, errors.New("ResumePath 가 비어 있다")
 	}
@@ -39,7 +42,7 @@ func MainSupervisor(ctx context.Context, s CandidateScreeningState) (CandidateSc
 
 // PublishNotion 은 결과를 문서로 내보낸다.
 func (d Deps) PublishNotion(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
-	loc, err := d.Publisher.Publish(ctx, publish.Dossier{Applicant: s.ApplicantName, Markdown: dossierMarkdown(s)})
+	loc, err := d.Publisher.Publish(ctx, publish.Dossier{ID: s.ThreadID, Applicant: s.ApplicantName, Markdown: dossierMarkdown(s)})
 	if err != nil {
 		return CandidateScreeningState{}, err
 	}
@@ -49,7 +52,7 @@ func (d Deps) PublishNotion(ctx context.Context, s CandidateScreeningState) (Can
 func dossierMarkdown(s CandidateScreeningState) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 심사 결과: %s (%s)\n\n", s.ApplicantName, s.TargetRole)
-	fmt.Fprintf(&b, "| 항목 | 내용 |\n|---|---|\n| 최종 판정 | %s |\n| 경력 | %d년 |\n| 합의 여부 | %t |\n| 합의 실패 횟수 | %d |\n| 연봉 사전 검증 | %v |\n\n", s.FinalDecision, s.YearsOfExp, s.IsConsensus, s.ReconciliationAttempts, s.ResumeFacts["salary_check"])
+	fmt.Fprintf(&b, "| 항목 | 내용 |\n|---|---|\n| 심사 ID | %s |\n| 이력서 파일 | %s |\n| 최종 판정 | %s |\n| 경력 | %d년 |\n| 합의 여부 | %t |\n| 합의 실패 횟수 | %d |\n| 연봉 사전 검증 | %v |\n\n", s.ThreadID, s.ResumePath, s.FinalDecision, s.YearsOfExp, s.IsConsensus, s.ReconciliationAttempts, s.ResumeFacts["salary_check"])
 	b.WriteString("## 평가 코멘트\n\n")
 	for _, m := range s.DebateLog {
 		fmt.Fprintf(&b, "- **%s**: %s\n", m.Speaker, m.Content)

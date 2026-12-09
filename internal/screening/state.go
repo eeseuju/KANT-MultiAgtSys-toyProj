@@ -11,6 +11,7 @@ type Message struct {
 
 // CandidateScreeningState 는 심사 흐름 전체가 들고 다니는 상태.
 type CandidateScreeningState struct {
+	ThreadID      string `json:"thread_id"` // 접수 ID. Invoke 의 threadID 와 같은 값을 넣는다. 이름 대신 심사 한 건을 가리킨다.
 	ApplicantName string `json:"applicant_name"`
 	TargetRole    string `json:"target_role"`
 	YearsOfExp    int    `json:"years_of_exp"`
@@ -36,6 +37,7 @@ type CandidateScreeningState struct {
 // 상태에 필드를 추가하면 여기에도 한 줄을 추가해야 한다. (빠뜨리면 그 필드는 영영 안 바뀐다.)
 func Merge(cur, patch CandidateScreeningState) CandidateScreeningState {
 	return CandidateScreeningState{
+		ThreadID:      engine.ReplaceNonZero(cur.ThreadID, patch.ThreadID),
 		ApplicantName: engine.ReplaceNonZero(cur.ApplicantName, patch.ApplicantName),
 		TargetRole:    engine.ReplaceNonZero(cur.TargetRole, patch.TargetRole),
 		YearsOfExp:    engine.ReplaceNonZero(cur.YearsOfExp, patch.YearsOfExp),

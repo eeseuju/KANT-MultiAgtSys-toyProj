@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +16,9 @@ import (
 
 	"hrscreener/internal/engine"
 	"hrscreener/internal/llm"
+	"hrscreener/internal/mcpclient"
 	"hrscreener/internal/publish"
+	"hrscreener/internal/salarymcp"
 	"hrscreener/internal/source"
 )
 
@@ -107,7 +111,7 @@ func newDeps(t *testing.T, queues map[string][]string) (Deps, *router, string) {
 }
 
 func input() CandidateScreeningState {
-	return CandidateScreeningState{ResumePath: "sample.txt", TargetRole: "백엔드 개발자"}
+	return CandidateScreeningState{ThreadID: "id1", ResumePath: "sample.txt", TargetRole: "백엔드 개발자"}
 }
 
 func timeoutCtx(t *testing.T) context.Context {
@@ -151,7 +155,7 @@ func TestFullGraphWithRouter(t *testing.T) {
 	if !slices.Equal(got.InterviewQuestions, []string{"q1", "q2", "q3"}) || got.ResumePath != "sample.txt" {
 		t.Fatalf("질문/입력: %+v", got)
 	}
-	want := filepath.Join(out, "김하늘.md")
+	want := filepath.Join(out, "김하늘_id1.md")
 	if got.NotionURL != want {
 		t.Fatalf("NotionURL = %q, 기대 %q", got.NotionURL, want)
 	}
@@ -233,6 +237,7 @@ func TestGraphFailures(t *testing.T) {
 			return q
 		}(), input(), NodeConsensus, NodeConsensus},
 		{"경로 없음", fullQueues(), CandidateScreeningState{TargetRole: "x"}, NodeSupervisor, NodeSupervisor},
+		{"접수 ID 없음", fullQueues(), CandidateScreeningState{ResumePath: "sample.txt", TargetRole: "x"}, NodeSupervisor, NodeSupervisor},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -345,7 +350,7 @@ func TestVerifyTeamSalaryCheck(t *testing.T) {
 	if got.ResumeFacts["salary_check"] != "밴드 초과" || got.ResumeFacts["name"] != "김하늘" {
 		t.Fatalf("서브팀 결과가 바깥 상태로 오지 않았다: %+v", got.ResumeFacts)
 	}
-	md, _ := os.ReadFile(filepath.Join(out, "김하늘.md"))
+	md, _ := os.ReadFile(filepath.Join(out, "김하늘_id1.md"))
 	if !strings.Contains(string(md), "| 연봉 사전 검증 | 밴드 초과 |") {
 		t.Fatalf("문서에 연봉 검증이 없다:\n%s", md)
 	}
@@ -422,4 +427,40 @@ func TestFullGraphLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("판정: %s, 합의: %t, 토론 %d 발언, 질문 %d개, 문서: %s", got.FinalDecision, got.IsConsensus, len(got.DebateLog), len(got.InterviewQuestions), got.NotionURL)
+}
+
+// 진짜 연봉 MCP 서버(테스트용 HTTP 서버)와 어댑터를 붙여 전체 그래프를 돌려 본다.
+func TestFullGraphWithSalaryMCP(t *testing.T) {
+	ts := httptest.NewServer(salarymcp.NewHandler(salarymcp.NewServer()))
+	defer ts.Close()
+	d, _, _ := newDeps(t, fullQueues()) // 서류 답: 5년차, 희망 6500만원
+	d.Salary = mcpclient.NewSalary(ts.URL)
+	c, _ := NewGraph(d).Compile(engine.NewMemorySaver())
+	got, err := c.Invoke(timeoutCtx(t), "t1", input())
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := got.ResumeFacts["salary_check"].(string)
+	if !strings.Contains(v, "밴드 초과") || !strings.Contains(v, "상한보다 500만원") {
+		t.Fatalf("salary_check = %q", v)
+	}
+}
+
+// 연봉 서버가 죽어 있으면 서브팀이 실패로 끝나고 이유가 에러에 남는다. (미확인으로 얼버무리지 않는다)
+func TestFullGraphSalaryServerDown(t *testing.T) {
+	ts := httptest.NewServer(http.NotFoundHandler())
+	endpoint := ts.URL
+	ts.Close()
+	d, _, _ := newDeps(t, fullQueues())
+	d.Salary = mcpclient.NewSalary(endpoint)
+	saver := engine.NewMemorySaver()
+	c, _ := NewGraph(d).Compile(saver)
+	_, err := c.Invoke(timeoutCtx(t), "t1", input())
+	if err == nil || !strings.Contains(err.Error(), "연봉 MCP 연결 실패") {
+		t.Fatalf("연결 실패가 에러에 있어야 함: %v", err)
+	}
+	last, _ := saver.LoadLatest(context.Background(), "t1")
+	if last.Status != engine.StatusFailed {
+		t.Fatalf("마지막 기록: %+v", last)
+	}
 }

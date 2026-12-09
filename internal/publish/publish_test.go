@@ -21,6 +21,24 @@ func TestFilePublish(t *testing.T) {
 	}
 }
 
+func TestSameNameDifferentIDDoesNotOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	a, err := File{Dir: dir}.Publish(context.Background(), Dossier{ID: "id1", Applicant: "김하늘", Markdown: "첫째"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := File{Dir: dir}.Publish(context.Background(), Dossier{ID: "id2", Applicant: "김하늘", Markdown: "둘째"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(a) != "김하늘_id1.md" || filepath.Base(b) != "김하늘_id2.md" {
+		t.Fatalf("파일 이름: %s, %s", a, b)
+	}
+	if x, _ := os.ReadFile(a); string(x) != "첫째" {
+		t.Fatalf("첫 파일이 덮어써졌다: %q", x)
+	}
+}
+
 func TestSafeName(t *testing.T) {
 	cases := map[string]string{
 		"김하늘":         "김하늘",

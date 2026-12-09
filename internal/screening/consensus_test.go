@@ -2,6 +2,7 @@ package screening
 
 import (
 	"context"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -139,5 +140,34 @@ func TestResumeInsideLoop(t *testing.T) {
 	}
 	if r.count("서류 검증 담당자") != 1 {
 		t.Fatalf("서류 검증을 다시 하면 안 된다: %d", r.count("서류 검증 담당자"))
+	}
+}
+
+// 이름이 같은 두 지원자가 접수 ID 가 다르면 결과 문서가 서로 덮어쓰이지 않는다.
+func TestSameNameDifferentThreadsKeepSeparateDossiers(t *testing.T) {
+	d, r, out := newDeps(t, fullQueues())
+	c, _ := NewGraph(d).Compile(engine.NewMemorySaver())
+	var paths []string
+	for _, id := range []string{"id1", "id2"} {
+		in := input()
+		in.ThreadID = id
+		got, err := c.Invoke(timeoutCtx(t), id, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, got.NotionURL)
+		r.queues = fullQueues() // 두 번째 심사를 위해 답을 다시 채운다
+	}
+	if paths[0] == paths[1] {
+		t.Fatalf("같은 파일에 썼다: %v", paths)
+	}
+	for i, id := range []string{"id1", "id2"} {
+		md, err := os.ReadFile(paths[i])
+		if err != nil || !strings.Contains(string(md), "| 심사 ID | "+id+" |") {
+			t.Fatalf("%s 문서: %v\n%s", id, err, md)
+		}
+	}
+	if entries, _ := os.ReadDir(out); len(entries) != 2 {
+		t.Fatalf("문서가 2개여야 한다: %d", len(entries))
 	}
 }

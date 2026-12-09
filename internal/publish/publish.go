@@ -12,7 +12,8 @@ import (
 
 // Dossier 는 발행할 결과 문서다.
 type Dossier struct {
-	Applicant string
+	ID        string // 접수 ID. 같은 이름의 지원자가 서로 덮어쓰지 않게 파일 이름에 붙는다
+	Applicant string // 파일 이름에 쓰인다
 	Markdown  string
 }
 
@@ -35,7 +36,11 @@ func (f File) Publish(ctx context.Context, d Dossier) (string, error) {
 	if err := os.MkdirAll(f.Dir, 0o755); err != nil {
 		return "", fmt.Errorf("발행 폴더 만들기 실패: %w", err)
 	}
-	path := filepath.Join(f.Dir, safeName(d.Applicant)+".md")
+	name := safeName(d.Applicant)
+	if d.ID != "" {
+		name += "_" + safeName(d.ID)
+	}
+	path := filepath.Join(f.Dir, name+".md")
 	if err := os.WriteFile(path, []byte(d.Markdown), 0o644); err != nil {
 		return "", fmt.Errorf("발행 파일 쓰기 실패: %w", err)
 	}
