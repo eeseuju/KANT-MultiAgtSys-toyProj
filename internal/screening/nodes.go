@@ -10,6 +10,7 @@ import (
 	"hrscreener/internal/llm"
 	"hrscreener/internal/publish"
 	"hrscreener/internal/source"
+	"hrscreener/internal/trace"
 	"hrscreener/prompts"
 )
 
@@ -19,6 +20,7 @@ type Deps struct {
 	Source    source.Source
 	Publisher publish.Publisher
 	Salary    SalaryChecker
+	Prompts   prompts.Source
 
 	DebateRounds int // 토론 라운드 수. 0 이면 기본값(2)
 }
@@ -79,11 +81,20 @@ func contains(list []string, v string) bool {
 	return false
 }
 
-// askJSON 은 prompts/<name>.txt 를 지시문으로, user 를 질문으로 LLM 을 부르고 답의 JSON 을 out 에 넣는다.
-func (d Deps) askJSON(ctx context.Context, name, user string, out any) error {
-	system, err := prompts.Get(name)
+// askJSON 은 이름이 name 인 프롬프트(변수는 vars 로 치환)를 지시문으로, user 를 질문으로 LLM 을 부르고 답의 JSON 을 out 에 넣는다.
+func (d Deps) askJSON(ctx context.Context, name string, vars map[string]string, user string, out any) error {
+	ctx = trace.WithPrompt(ctx, name)
+	var src prompts.Source = prompts.Local{}
+	if d.Prompts != nil {
+		src = d.Prompts
+	}
+	tmpl, err := src.Get(ctx, name)
 	if err != nil {
 		return err
+	}
+	system, err := prompts.Render(tmpl, vars)
+	if err != nil {
+		return fmt.Errorf("프롬프트 %s: %w", name, err)
 	}
 	resp, err := d.Llm.Chat(ctx, []llm.Message{{Role: "system", Content: system}, {Role: "user", Content: user}})
 	if err != nil {

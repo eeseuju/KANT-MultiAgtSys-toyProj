@@ -125,7 +125,9 @@ func (g *Graph[S]) Compile(saver Checkpointer) (*Compiled[S], error) {
 }
 
 // Invoke 는 새 실행(thread)을 시작 노드부터 끝까지 돌린다.
-func (c *Compiled[S]) Invoke(ctx context.Context, threadID string, state S) (S, error) {
+func (c *Compiled[S]) Invoke(ctx context.Context, threadID string, state S) (out S, err error) {
+	ctx, done := observe(ctx, "graph", threadID)
+	defer func() { done(err) }()
 	prev, err := c.saver.LoadLatest(ctx, threadID)
 	if err != nil {
 		return state, err
@@ -138,7 +140,9 @@ func (c *Compiled[S]) Invoke(ctx context.Context, threadID string, state S) (S, 
 
 // Resume 은 마지막 체크포인트에서 이어서 실행한다.
 // 실패했거나 중간에 멈춘 실행은 "다음에 실행할 노드"부터 다시 돌고, 이미 끝난 실행은 마지막 상태를 그대로 돌려준다.
-func (c *Compiled[S]) Resume(ctx context.Context, threadID string) (S, error) {
+func (c *Compiled[S]) Resume(ctx context.Context, threadID string) (out S, err error) {
+	ctx, done := observe(ctx, "graph", threadID)
+	defer func() { done(err) }()
 	var state S
 	cp, err := c.saver.LoadLatest(ctx, threadID)
 	if err != nil {
@@ -166,11 +170,13 @@ func (c *Compiled[S]) run(ctx context.Context, threadID, cur string, step int, s
 
 		var patch S
 		var err error
+		nctx, done := observe(ctx, "node", cur)
 		if bs, ok := c.parallels[cur]; ok {
-			patch, err = c.runParallel(ctx, threadID, cur, bs, &step, state)
+			patch, err = c.runParallel(nctx, threadID, cur, bs, &step, state)
 		} else {
-			patch, err = c.nodes[cur](ctx, state)
+			patch, err = c.nodes[cur](nctx, state)
 		}
+		done(err)
 		if err != nil {
 			return state, c.fail(ctx, threadID, step+1, cur, state, fmt.Errorf("노드 %q: %w", cur, err))
 		}

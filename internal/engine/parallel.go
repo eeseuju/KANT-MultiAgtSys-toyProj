@@ -81,7 +81,9 @@ func (c *Compiled[S]) runParallel(ctx context.Context, threadID, name string, bs
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			patch, err := runBranch(runCtx, b.node, entry)
+			bctx, done := observe(runCtx, "node", b.name)
+			patch, err := runBranch(bctx, b.node, entry)
+			done(err)
 			if err == nil {
 				err = c.saveBranch(ctx, &mu, threadID, name, b.name, step, entryRaw, patch)
 			}

@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"hrscreener/internal/salarymcp"
+	"hrscreener/internal/trace"
 )
 
 const defaultTimeout = 10 * time.Second
@@ -26,7 +27,9 @@ type Salary struct {
 func NewSalary(endpoint string) *Salary { return &Salary{Endpoint: endpoint} }
 
 // Check 는 연차와 희망 연봉(만원)을 밴드와 비교하고 한 문장으로 돌려준다.
-func (s *Salary) Check(ctx context.Context, yearsOfExp, desiredSalaryManWon int) (string, error) {
+func (s *Salary) Check(ctx context.Context, yearsOfExp, desiredSalaryManWon int) (result string, err error) {
+	ctx, span := trace.Start(ctx, "tool", salarymcp.ToolName) // 도구 호출 추적은 어댑터 한 곳에서만 한다
+	defer func() { span.End(err) }()
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout

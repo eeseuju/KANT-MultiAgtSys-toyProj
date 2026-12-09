@@ -15,26 +15,26 @@ import (
 	"time"
 )
 
-const defaultHost = "https://cloud.langfuse.com" 
+const defaultHost = "https://cloud.langfuse.com"
 
 // Client 는 Langfuse 공개 API 를 부른다. 인증은 공개 키/비밀 키를 쓰는 Basic 인증이다.
 type Client struct {
-	BaseURL 	string
-	PublicKey 	string
-	SecretKey 	string
-	HTTP 	 	*http.Client
+	BaseURL   string
+	PublicKey string
+	SecretKey string
+	HTTP      *http.Client
 }
 
 // New 는 10초 제한 시간을 가진 클라이언트를 만든다. baseURL 이 비면 Langfuse Cloud(EU)다.
-func New(baseURL, publickey, secretKey string) *Client {
+func New(baseURL, publicKey, secretKey string) *Client {
 	if baseURL == "" {
 		baseURL = defaultHost
 	}
 	return &Client{
-		BaseURL: 	strings.TrimRight(baseURL, "/"),
-		PublicKey: publickey,
+		BaseURL:   strings.TrimRight(baseURL, "/"),
+		PublicKey: publicKey,
 		SecretKey: secretKey,
-		HTTP: &http.Client{Timeout: 10 * time.Second},
+		HTTP:      &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -49,11 +49,11 @@ func NewFromEnv() (*Client, error) {
 
 // promptResponse 는 프롬프트 조회·생성 응답에서 쓰는 부분이다.
 type promptResponse struct {
-	Name 	string		`json:"name"`
-	Version int 		`json:"version"`
-	Type 	string 		`json:"type"`
-	Prompt 	json.RawMessage `json:"prompt"` // text 형은 문자열, chat 형은 배열이라 type 을 보고 푼다
-	Labels 	[]string 	`json:"labels"`
+	Name    string          `json:"name"`
+	Version int             `json:"version"`
+	Type    string          `json:"type"`
+	Prompt  json.RawMessage `json:"prompt"` // text 형은 문자열, chat 형은 배열이라 type 을 보고 푼다
+	Labels  []string        `json:"labels"`
 }
 
 // Prompt 는 name 프롬프트의 원문을 가져온다. label 이 비면 서버가 production 을 준다.
@@ -114,12 +114,12 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	if err != nil {
 		return err
 	}
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 { // 조회는 200, 등록은 201 이다(실서버에서 확인)
 		msg := strings.TrimSpace(string(data))
-		if len(msg) > 200{
+		if len(msg) > 200 {
 			msg = msg[:200] + "..."
 		}
-		return fmt.Errorf("HTTP %d: %s:", resp.StatusCode, msg)
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, msg)
 	}
 	return json.Unmarshal(data, out)
 }

@@ -30,9 +30,10 @@ func (d Deps) Consensus(ctx context.Context, s CandidateScreeningState) (Candida
 		ConflictReasons    []string `json:"conflict_reasons"`
 		InterviewQuestions []string `json:"interview_questions"`
 	}
-	if err := d.askJSON(ctx, "consensus", user, &out); err != nil {
+	if err := d.askJSON(ctx, "consensus", map[string]string{"role": s.TargetRole}, user, &out); err != nil {
 		return CandidateScreeningState{}, err
 	}
+
 	// LLM 의 답은 믿지 않고 확인한다.
 	if !contains(decisions, out.FinalDecision) {
 		return CandidateScreeningState{}, fmt.Errorf("허용되지 않는 판정 %q", out.FinalDecision)

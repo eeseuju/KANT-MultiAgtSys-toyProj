@@ -76,7 +76,7 @@ func (d Deps) readResume(ctx context.Context, s VerifyState) (VerifyState, error
 
 func (d Deps) extractFacts(ctx context.Context, s VerifyState) (VerifyState, error) {
 	var facts map[string]any
-	if err := d.askJSON(ctx, "facts", s.Text, &facts); err != nil {
+	if err := d.askJSON(ctx, "facts", nil, s.Text, &facts); err != nil {
 		return VerifyState{}, err
 	}
 	return VerifyState{Facts: facts}, nil

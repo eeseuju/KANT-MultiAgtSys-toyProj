@@ -41,6 +41,7 @@ func (d Deps) DebateTeam(ctx context.Context, s CandidateScreeningState) (Candid
 		header += "\n\n이전 합의 시도에서 남은 쟁점(이번 토론에서 답하세요): " + s.ReviewFeedback
 	}
 
+	roleVars := map[string]string{"role": s.TargetRole}
 	ctx, cancel := context.WithCancel(ctx) // 한 쪽이 실패하면 상대를 멈춘다
 	defer cancel()
 
@@ -50,14 +51,14 @@ func (d Deps) DebateTeam(ctx context.Context, s CandidateScreeningState) (Candid
 	hrDone := make(chan agentResult, 1)
 
 	go func() {
-		res := d.runAgent(ctx, "tech", true, rounds, header, hrToTech, techToHR)
+		res := d.runAgent(ctx, "tech", true, rounds, header, roleVars, hrToTech, techToHR)
 		if res.err != nil {
 			cancel()
 		}
 		techDone <- res
 	}()
 	go func() {
-		res := d.runAgent(ctx, "hr", false, rounds, header, techToHR, hrToTech)
+		res := d.runAgent(ctx, "hr", false, rounds, header, roleVars, techToHR, hrToTech)
 		if res.err != nil {
 			cancel()
 		}
@@ -94,7 +95,7 @@ func (d Deps) DebateTeam(ctx context.Context, s CandidateScreeningState) (Candid
 
 // runAgent 는 토론 참가자 한 명이다. first 가 true 면 먼저 말한다.
 // 번갈아 말하므로 first 쪽은 round 번 말하고 round-1 번 듣고, 다른 쪽은 round 번 듣고 마지막 발언은 보내지 않는다.
-func (d Deps) runAgent(ctx context.Context, speaker string, first bool, rounds int, header string, in <-chan turn, out chan<- turn) (res agentResult) {
+func (d Deps) runAgent(ctx context.Context, speaker string, first bool, rounds int, header string, vars map[string]string, in <-chan turn, out chan<- turn) (res agentResult) {
 	defer func() {
 		if r := recover(); r != nil { // 고루틴 안의 패닉은 프로그램 전체를 죽이므로 에러로 바꾼다
 			res = agentResult{err: fmt.Errorf("패닉: %v", r)}
@@ -116,7 +117,7 @@ func (d Deps) runAgent(ctx context.Context, speaker string, first bool, rounds i
 			}
 		}
 		var review map[string]any
-		if err := d.askJSON(ctx, speaker, header+transcript(seen), &review); err != nil {
+		if err := d.askJSON(ctx, speaker, vars, header+transcript(seen), &review); err != nil {
 			return agentResult{err: err}
 		}
 		t := turn{Seq: 2*i + offset, Speaker: speaker, Review: review}
