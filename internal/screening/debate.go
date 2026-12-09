@@ -26,7 +26,7 @@ type agentResult struct {
 }
 
 // DebateTeam 은 실무 기술 리드와 HR 담당관이 서로 메시지를 주고받으며 평가하는 협업팀이다.
-// 두 사람을 고루틴 둘로 돌리고, 발언은 채널로 주고받는다. (재심의 때 이 팀만 다시 돈다.)
+// 두 사람을 고루틴 둘로 돌리고, 발언은 채널로 주고받는다. (재심의 때는 이 팀만 다시 돈다.)
 func (d Deps) DebateTeam(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
 	rounds := d.DebateRounds
 	if rounds <= 0 {
@@ -37,6 +37,9 @@ func (d Deps) DebateTeam(ctx context.Context, s CandidateScreeningState) (Candid
 		return CandidateScreeningState{}, err
 	}
 	header := "지원 직무: " + s.TargetRole + "\n\n이력서:\n" + text
+	if s.ReviewFeedback != "" { // 재심의로 다시 도는 토론이면 지난 합의에서 남은 쟁점을 준다
+		header += "\n\n이전 합의 시도에서 남은 쟁점(이번 토론에서 답하세요): " + s.ReviewFeedback
+	}
 
 	ctx, cancel := context.WithCancel(ctx) // 한 쪽이 실패하면 상대를 멈춘다
 	defer cancel()

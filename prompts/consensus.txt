@@ -2,3 +2,4 @@
 추출된 사실에 연봉 사전 검증 결과(salary_check)가 있으면 참고하세요.
 형식: {"is_consensus": true 또는 false, "final_decision": "합격" 또는 "불합격" 또는 "조건부합격", "conflict_reasons": ["충돌 사유", "..."], "interview_questions": ["1차 면접 검증 질문", "질문", "질문"]}
 interview_questions 는 정확히 3개입니다.
+의견이 갈려 재심의가 필요하면 is_consensus 를 false 로 하고 conflict_reasons 에 남은 쟁점을 구체적으로 적으세요. 마지막 판단이라고 알려 주면 의견이 갈려도 절충안(예: 조건부합격)으로 단일 판정을 내리세요.

@@ -26,7 +26,7 @@ type Deps struct {
 // 허용되는 최종 판정.
 var decisions = []string{"합격", "불합격", "조건부합격"}
 
-// MainSupervisor 는 입력을 확인한다. (재심의 때 돌아오는 곳)
+// MainSupervisor 는 입력을 확인한다. (재심의 때 되돌아오는 곳이다.)
 func MainSupervisor(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
 	if s.ResumePath == "" {
 		return CandidateScreeningState{}, errors.New("ResumePath 가 비어 있다")
@@ -35,35 +35,6 @@ func MainSupervisor(ctx context.Context, s CandidateScreeningState) (CandidateSc
 		return CandidateScreeningState{}, errors.New("TargetRole 이 비어 있다")
 	}
 	return CandidateScreeningState{}, nil
-}
-
-// Consensus 는 두 평가를 보고 단일 판정과 면접 질문을 만든다. (충돌 탐지와 재심의 루프가 붙는다.)
-func (d Deps) Consensus(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
-	facts, _ := json.Marshal(s.ResumeFacts)
-	tech, _ := json.Marshal(s.TechReview)
-	hr, _ := json.Marshal(s.HRReview)
-	var out struct {
-		IsConsensus        bool     `json:"is_consensus"`
-		FinalDecision      string   `json:"final_decision"`
-		ConflictReasons    []string `json:"conflict_reasons"`
-		InterviewQuestions []string `json:"interview_questions"`
-	}
-	if err := d.askJSON(ctx, "consensus", "추출된 사실: "+string(facts)+"\n실무 평가: "+string(tech)+"\nHR 평가: "+string(hr), &out); err != nil {
-		return CandidateScreeningState{}, err
-	}
-	// LLM 의 답은 믿지 않고 확인한다.
-	if !contains(decisions, out.FinalDecision) {
-		return CandidateScreeningState{}, fmt.Errorf("허용되지 않는 판정 %q", out.FinalDecision)
-	}
-	if len(out.InterviewQuestions) != 3 {
-		return CandidateScreeningState{}, fmt.Errorf("면접 질문은 3개여야 한다 (받은 수: %d)", len(out.InterviewQuestions))
-	}
-	return CandidateScreeningState{
-		IsConsensus:        out.IsConsensus,
-		FinalDecision:      out.FinalDecision,
-		ConflictReasons:    out.ConflictReasons,
-		InterviewQuestions: out.InterviewQuestions,
-	}, nil
 }
 
 // PublishNotion 은 결과를 문서로 내보낸다.
@@ -78,7 +49,7 @@ func (d Deps) PublishNotion(ctx context.Context, s CandidateScreeningState) (Can
 func dossierMarkdown(s CandidateScreeningState) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 심사 결과: %s (%s)\n\n", s.ApplicantName, s.TargetRole)
-	fmt.Fprintf(&b, "| 항목 | 내용 |\n|---|---|\n| 최종 판정 | %s |\n| 경력 | %d년 |\n| 합의 여부 | %t |\n| 연봉 사전 검증 | %v |\n\n", s.FinalDecision, s.YearsOfExp, s.IsConsensus, s.ResumeFacts["salary_check"])
+	fmt.Fprintf(&b, "| 항목 | 내용 |\n|---|---|\n| 최종 판정 | %s |\n| 경력 | %d년 |\n| 합의 여부 | %t |\n| 합의 실패 횟수 | %d |\n| 연봉 사전 검증 | %v |\n\n", s.FinalDecision, s.YearsOfExp, s.IsConsensus, s.ReconciliationAttempts, s.ResumeFacts["salary_check"])
 	b.WriteString("## 평가 코멘트\n\n")
 	for _, m := range s.DebateLog {
 		fmt.Fprintf(&b, "- **%s**: %s\n", m.Speaker, m.Content)
