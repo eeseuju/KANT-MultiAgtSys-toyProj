@@ -11,11 +11,13 @@ type Message struct {
 
 // CandidateScreeningState 는 심사 흐름 전체가 들고 다니는 상태.
 type CandidateScreeningState struct {
-	ThreadID      string `json:"thread_id"` // 접수 ID. Invoke 의 threadID 와 같은 값을 넣는다. 이름 대신 심사 한 건을 가리킨다.
-	ApplicantName string `json:"applicant_name"`
-	TargetRole    string `json:"target_role"`
-	YearsOfExp    int    `json:"years_of_exp"`
-	ResumePath    string `json:"resume_path"`
+	ThreadID       string `json:"thread_id"` // 접수 ID. Invoke 의 threadID 와 같은 값을 넣는다. 이름 대신 심사 한 건을 가리킨다.
+	ApplicantName  string `json:"applicant_name"`
+	TargetRole     string `json:"target_role"`
+	YearsOfExp     int    `json:"years_of_exp"`
+	ResumePath     string `json:"resume_path"`
+	SkipSalary     bool   `json:"skip_salary"`     // 담당자가 연봉 검사를 끈 접수. true 면 연봉 MCP 를 부르지 않는다
+	JobDescription string `json:"job_description"` // 채용 공고(JD) 본문. 접수 때의 사본이라 공고가 나중에 바뀌어도 이 심사는 그대로다. 없으면 ""
 
 	ResumeFacts map[string]any `json:"resume_facts"`
 	TechReview  map[string]any `json:"tech_review"`
@@ -37,11 +39,13 @@ type CandidateScreeningState struct {
 // 상태에 필드를 추가하면 여기에도 한 줄을 추가해야 한다. (빠뜨리면 그 필드는 영영 안 바뀐다.)
 func Merge(cur, patch CandidateScreeningState) CandidateScreeningState {
 	return CandidateScreeningState{
-		ThreadID:      engine.ReplaceNonZero(cur.ThreadID, patch.ThreadID),
-		ApplicantName: engine.ReplaceNonZero(cur.ApplicantName, patch.ApplicantName),
-		TargetRole:    engine.ReplaceNonZero(cur.TargetRole, patch.TargetRole),
-		YearsOfExp:    engine.ReplaceNonZero(cur.YearsOfExp, patch.YearsOfExp),
-		ResumePath:    engine.ReplaceNonZero(cur.ResumePath, patch.ResumePath),
+		ThreadID:       engine.ReplaceNonZero(cur.ThreadID, patch.ThreadID),
+		ApplicantName:  engine.ReplaceNonZero(cur.ApplicantName, patch.ApplicantName),
+		TargetRole:     engine.ReplaceNonZero(cur.TargetRole, patch.TargetRole),
+		YearsOfExp:     engine.ReplaceNonZero(cur.YearsOfExp, patch.YearsOfExp),
+		ResumePath:     engine.ReplaceNonZero(cur.ResumePath, patch.ResumePath),
+		JobDescription: engine.ReplaceNonZero(cur.JobDescription, patch.JobDescription),
+		SkipSalary:     engine.ReplaceNonZero(cur.SkipSalary, patch.SkipSalary),
 
 		ResumeFacts: engine.MergeMaps(cur.ResumeFacts, patch.ResumeFacts),
 		TechReview:  engine.MergeMaps(cur.TechReview, patch.TechReview),

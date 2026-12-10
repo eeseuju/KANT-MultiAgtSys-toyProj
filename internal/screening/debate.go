@@ -36,7 +36,11 @@ func (d Deps) DebateTeam(ctx context.Context, s CandidateScreeningState) (Candid
 	if err != nil {
 		return CandidateScreeningState{}, err
 	}
-	header := "지원 직무: " + s.TargetRole + "\n\n이력서:\n" + text
+	header := "지원 직무: " + s.TargetRole
+	if s.JobDescription != "" {
+		header += "\n\n채용 공고(JD):\n" + s.JobDescription
+	}
+	header += "\n\n이력서:\n" + text
 	if s.ReviewFeedback != "" { // 재심의로 다시 도는 토론이면 지난 합의에서 남은 쟁점을 준다
 		header += "\n\n이전 합의 시도에서 남은 쟁점(이번 토론에서 답하세요): " + s.ReviewFeedback
 	}

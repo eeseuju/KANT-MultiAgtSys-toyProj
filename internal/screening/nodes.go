@@ -44,11 +44,21 @@ func MainSupervisor(ctx context.Context, s CandidateScreeningState) (CandidateSc
 
 // PublishNotion 은 결과를 문서로 내보낸다.
 func (d Deps) PublishNotion(ctx context.Context, s CandidateScreeningState) (CandidateScreeningState, error) {
-	loc, err := d.Publisher.Publish(ctx, publish.Dossier{ID: s.ThreadID, Applicant: s.ApplicantName, Markdown: dossierMarkdown(s)})
+	loc, err := d.Publisher.Publish(ctx, publish.Dossier{
+		ID: s.ThreadID, Applicant: s.ApplicantName, Markdown: dossierMarkdown(s),
+		Role: s.TargetRole, Decision: s.FinalDecision, Years: s.YearsOfExp, Consensus: s.IsConsensus, Salary: salaryText(s),
+	})
 	if err != nil {
 		return CandidateScreeningState{}, err
 	}
 	return CandidateScreeningState{NotionURL: loc}, nil
+}
+
+func salaryText(s CandidateScreeningState) string {
+	if v, ok := s.ResumeFacts["salary_check"]; ok && v != nil {
+		return fmt.Sprint(v)
+	}
+	return ""
 }
 
 func dossierMarkdown(s CandidateScreeningState) string {

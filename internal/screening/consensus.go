@@ -19,9 +19,13 @@ func (d Deps) Consensus(ctx context.Context, s CandidateScreeningState) (Candida
 	hr, _ := json.Marshal(s.HRReview)
 
 	attempt := s.ReconciliationAttempts + 1 // 이번이 몇 번째 판단인가
-	user := "추출된 사실: " + string(facts) + "\n실무 평가: " + string(tech) + "\nHR 평가: " + string(hr)
+	user := ""
+	if s.JobDescription != "" {
+		user = "채용 공고(JD):\n" + s.JobDescription + "\n\n"
+	}
+	user += "추출된 사실: " + string(facts) + "\n실무 평가: " + string(tech) + "\nHR 평가: " + string(hr)
 	if attempt >= maxReconciliations {
-		user += "\n\n이번이 마지막 판단입니다. 의견이 갈리더라도 절충안(예: 조건부합격)으로 단일 판정을 내리세요."
+		user += "\n\n이번이 마지막 판단입니다. 의견이 갈리더라도 두 평가의 점수와 필수 요건 충족 여부로 합격 또는 불합격을 정해 단일 판정을 내리세요. 조건부합격은 이력서만으로 필수 요건을 판단할 수 없을 때만 쓰세요."
 	}
 
 	var out struct {

@@ -3,7 +3,10 @@ package screening
 import (
 	"context"
 	"errors"
-	"fmt"
+	"log"
+	"regexp"
+	"strconv"
+	"strings"
 
 	"hrscreener/internal/engine"
 )
@@ -22,6 +25,7 @@ func (NoSalaryChecker) Check(ctx context.Context, yearsOfExp, desiredSalaryManWo
 // VerifyState 는 서류 검증 서브팀 안쪽에서만 쓰는 형태다. 바깥 상태(CandidateScreeningState)와 별개다.
 type VerifyState struct {
 	ResumePath string
+	SkipSalary bool
 	Text       string
 	Facts      map[string]any
 }
@@ -29,6 +33,7 @@ type VerifyState struct {
 func mergeVerify(cur, patch VerifyState) VerifyState {
 	return VerifyState{
 		ResumePath: engine.ReplaceNonZero(cur.ResumePath, patch.ResumePath),
+		SkipSalary: engine.ReplaceNonZero(cur.SkipSalary, patch.SkipSalary),
 		Text:       engine.ReplaceNonZero(cur.Text, patch.Text),
 		Facts:      engine.MergeMaps(cur.Facts, patch.Facts),
 	}
@@ -83,22 +88,42 @@ func (d Deps) extractFacts(ctx context.Context, s VerifyState) (VerifyState, err
 }
 
 func (d Deps) checkSalary(ctx context.Context, s VerifyState) (VerifyState, error) {
-	years, _ := s.Facts["years_of_exp"].(float64)
-	desired, _ := s.Facts["desired_salary_man_won"].(float64)
-	verdict := "미확인: 연차 또는 희망 연봉 정보가 없음"
-	if years > 0 && desired > 0 {
+	years, desired := factNum(s.Facts["years_of_exp"]), factNum(s.Facts["desired_salary_man_won"])
+	verdict := "미확인: 희망 연봉 정보가 없음"
+	switch {
+	case s.SkipSalary:
+		verdict = "검사기 비활성화"
+	case desired > 0: // 연차 0 은 신입(0~2년 밴드)이다. 연차가 없다고 검사를 건너뛰면 신입·전환 지원자만 빠진다
 		v, err := d.Salary.Check(ctx, int(years), int(desired))
-		if err != nil {
-			return VerifyState{}, fmt.Errorf("연봉 조회: %w", err)
+		if err != nil { // 연봉 MCP 가 죽어도 심사는 계속한다. 대신 결과에 검사하지 못했다고 남긴다
+			log.Printf("연봉 조회 실패, 건너뜀: %v", err)
+			why, _, _ := strings.Cut(err.Error(), ":") // "연봉 MCP 연결 실패", "연봉 MCP 도구 오류" 처럼 어디서 막혔는지만 보여 준다
+			v = "검사기 비활성화 (" + why + ")"
 		}
 		verdict = v
 	}
 	return VerifyState{Facts: map[string]any{"salary_check": verdict}}, nil
 }
 
+var firstNum = regexp.MustCompile(`[0-9][0-9,]*(\.[0-9]+)?`)
+
+// factNum 은 LLM 이 숫자를 숫자로도("5"), 글자로도("6,500만원") 줄 수 있어서 둘 다 숫자로 읽는다. 못 읽으면 0.
+func factNum(v any) float64 {
+	switch x := v.(type) {
+	case float64:
+		return x
+	case string:
+		if m := firstNum.FindString(x); m != "" {
+			f, _ := strconv.ParseFloat(strings.ReplaceAll(m, ",", ""), 64)
+			return f
+		}
+	}
+	return 0
+}
+
 // verifyToInner 와 verifyToPatch 는 바깥 상태와 서브팀 상태를 오간다.
 func verifyToInner(s CandidateScreeningState) VerifyState {
-	return VerifyState{ResumePath: s.ResumePath}
+	return VerifyState{ResumePath: s.ResumePath, SkipSalary: s.SkipSalary}
 }
 
 func verifyToPatch(v VerifyState) CandidateScreeningState {

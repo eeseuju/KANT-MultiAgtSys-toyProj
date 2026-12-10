@@ -446,21 +446,62 @@ func TestFullGraphWithSalaryMCP(t *testing.T) {
 	}
 }
 
-// 연봉 서버가 죽어 있으면 서브팀이 실패로 끝나고 이유가 에러에 남는다. (미확인으로 얼버무리지 않는다)
+// 연봉 서버가 죽어 있어도 심사는 끝까지 간다. 대신 결과에 "검사기 비활성화"로 남긴다.
 func TestFullGraphSalaryServerDown(t *testing.T) {
 	ts := httptest.NewServer(http.NotFoundHandler())
 	endpoint := ts.URL
 	ts.Close()
 	d, _, _ := newDeps(t, fullQueues())
 	d.Salary = mcpclient.NewSalary(endpoint)
-	saver := engine.NewMemorySaver()
-	c, _ := NewGraph(d).Compile(saver)
-	_, err := c.Invoke(timeoutCtx(t), "t1", input())
-	if err == nil || !strings.Contains(err.Error(), "연봉 MCP 연결 실패") {
-		t.Fatalf("연결 실패가 에러에 있어야 함: %v", err)
+	c, _ := NewGraph(d).Compile(engine.NewMemorySaver())
+	got, err := c.Invoke(timeoutCtx(t), "t1", input())
+	if err != nil {
+		t.Fatal(err)
 	}
-	last, _ := saver.LoadLatest(context.Background(), "t1")
-	if last.Status != engine.StatusFailed {
-		t.Fatalf("마지막 기록: %+v", last)
+	if v, _ := got.ResumeFacts["salary_check"].(string); !strings.Contains(v, "검사기 비활성화") || !strings.Contains(v, "연봉 MCP 연결 실패") {
+		t.Fatalf("salary_check = %q", v)
+	}
+}
+
+// 담당자가 연봉 검사를 끄면 연봉 서버를 아예 부르지 않는다.
+func TestFullGraphSkipSalary(t *testing.T) {
+	d, _, _ := newDeps(t, fullQueues())
+	d.Salary = failSalary{}
+	c, _ := NewGraph(d).Compile(engine.NewMemorySaver())
+	in := input()
+	in.SkipSalary = true
+	got, err := c.Invoke(timeoutCtx(t), "t1", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := got.ResumeFacts["salary_check"].(string); !strings.Contains(v, "검사기 비활성화") {
+		t.Fatalf("salary_check = %q", v)
+	}
+}
+
+type failSalary struct{}
+
+func (failSalary) Check(context.Context, int, int) (string, error) {
+	panic("연봉 검사를 껐는데 호출됨")
+}
+
+func TestFactNumReadsStringsToo(t *testing.T) {
+	for in, want := range map[any]float64{float64(5): 5, "5": 5, "6,500만원": 6500, "5.5년": 5.5, "협의": 0, nil: 0} {
+		if got := factNum(in); got != want {
+			t.Errorf("factNum(%v) = %v, 기대 %v", in, got, want)
+		}
+	}
+}
+
+// 신입·전환 지원자(연차 0)도 희망 연봉이 있으면 검사한다.
+func TestVerifyTeamChecksSalaryForZeroYears(t *testing.T) {
+	q := fullQueues()
+	q["서류 검증 담당자"] = []string{`{"name":"정다온","years_of_exp":0,"desired_salary_man_won":"연 4,200만원"}`}
+	d, _, _ := newDeps(t, q)
+	fs := &fakeSalary{}
+	d.Salary = fs
+	c, _ := NewGraph(d).Compile(engine.NewMemorySaver())
+	if _, err := c.Invoke(timeoutCtx(t), "t1", input()); err != nil || fs.calls != 1 {
+		t.Fatalf("err=%v calls=%d", err, fs.calls)
 	}
 }
