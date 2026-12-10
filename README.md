@@ -29,7 +29,7 @@ KANT-MultiAgtSys-toyProj/
 ├─ go.mod
 ├─ .env.example                   # 필요한 환경 변수와 설명
 ├─ .gitignore
-├─ prompts/                       # 모델에 보내는 프롬프트 (.txt): 사실 추출, 기술, HR, 합의 (prompts.go 가 실행 파일에 넣는다)
+├─ prompts/                       # 모델에 보내는 프롬프트(.txt): 사실 추출, 기술, HR, 합의 (prompts.go 가 실행 파일에 넣는다)
 ├─ deploy/
 │  ├─ hr-pg.yaml                  # 심사용 Postgres (Podman 용 Kubernetes YAML)
 │  ├─ hr-pg.env.example.yaml      # Postgres 사용자·비밀번호 견본 (실제 값 파일은 git 제외)
@@ -54,9 +54,10 @@ KANT-MultiAgtSys-toyProj/
 │  │  ├─ graph.go, nodes.go       #   노드 연결, 감독, 발행
 │  │  ├─ verify_team.go           #   서류 검증 서브그래프 (읽기, 사실 추출, 연봉 확인)
 │  │  └─ debate.go, consensus.go  #   토론, 합의와 재심의
+│  ├─ domain/                     # 접수(Submission), 공고(Job), 저장소 약속(Store). 다른 패키지를 가져오지 않는다
 │  ├─ api/                        # HTTP API
 │  │  ├─ api.go, limit.go         #   접수·조회, 중복 방어, IP당 요청 제한
-│  │  ├─ store.go                 #   접수 기록·공고 저장소 (메모리 / Postgres)
+│  │  ├─ store.go                 #   domain.Store 구현 (메모리 / Postgres)
 │  │  ├─ jobs.go, staff.go        #   채용 공고, 담당자 인증과 링크
 │  │  └─ drive.go                 #   Google Drive 목록, 이력서 가져오기
 │  ├─ web/                        # 담당자 화면을 내려 주는 코드
@@ -75,6 +76,19 @@ KANT-MultiAgtSys-toyProj/
 ├─ testdata/resumes/              # 시험용 가짜 이력서 (sample.txt, sample.pdf)
 └─ uploads/, out/, .tokens/       # 올라온 이력서, 결과 파일, 로그인 토큰 (자동 생성, git 제외)
 ```
+
+**[참고] 계층 구조**
+
+| 계층 | 위치 | 내용 |
+| --- | --- | --- |
+| 진입점 | `cmd/`, `internal/web/` | 실행 파일, 담당자 화면 |
+| 응용 | `internal/api/` | 접수, 중복 방어, 요청 제한, 공고, 담당자 인증 |
+| 도메인 | `internal/domain/`, `internal/screening/` | 접수·공고와 저장소 약속, 심사 상태·결정·합의 규칙 |
+| 범용 기반 | `internal/engine/` | 심사 내용을 모르는 그래프 엔진 |
+| 어댑터 | `llm/`, `mcpclient/`, `publish/`, `source/`, `langfuse/`, `engine/postgres.go`, `api/store.go` | 모델, MCP, 파일, DB 같은 바깥 연동. 안쪽이 정한 인터페이스(`screening.Deps`, `domain.Store` 등)를 구현한다 |
+
+- 의존은 안쪽으로만 향한다. `cmd → api → screening → engine`, 어댑터는 인터페이스를 구현해서 `cmd`에서 끼워 넣는다.
+- 완전히 분리하지는 못했다. `publish.Dossier`에는 Notion 데이터베이스 열이 섞여 있고, 심사 상태에 화면 옵션(`skip_salary`)이 들어 있다.
 
 <br>
 
@@ -153,8 +167,6 @@ main_supervisor → teams[ verify_team ∥ debate_team ] → consensus ─ 합�
 - **채용 공고** : 공고를 등록하고 고치는 화면. 공고 본문은 심사위원 프롬프트에 들어가지만 서류 검증(사실 추출)에는 들어가지 않는다.
 
 ![시연 화면](docs/scenario.gif)
-
-공고 등록 → Google Drive 목록에서 가상 이력서 두 건(최민정, 정다온) 선택 → 심사 동시 진행 → 판단 내용 확인 → Notion 데이터베이스에 결과가 쌓인 화면 순서로 실제 LLM 서버를 돌려 녹화했다(약 2배속). LLM 응답은 매번 달라 결정과 문구는 실행마다 다를 수 있다. Notion 화면은 웹에 게시한 데모 전용 데이터베이스를 로그인 없이 연 것이다.
 
 <br>
 
