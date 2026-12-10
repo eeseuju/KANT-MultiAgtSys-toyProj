@@ -4,6 +4,7 @@ package source
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -26,6 +27,7 @@ type Source interface {
 // Local 은 Root 폴더 안의 파일만 읽는다. .pdf 는 텍스트를 뽑아서, 그 외에는 텍스트 파일로 읽는다.
 type Local struct {
 	Root string
+	OCR  OCR // 있으면 글자가 없는 이미지 PDF 를 이 함수로 읽는다. nil 이면 에러로 끝난다
 }
 
 var _ Source = Local{}
@@ -64,11 +66,16 @@ func (l Local) Read(ctx context.Context, name string) (string, error) {
 		return string(data), nil
 	}
 	text, err := pdfText(data)
+	if errors.Is(err, errNoText) && l.OCR != nil {
+		text, err = l.ocrPDF(ctx, root, name, data)
+	}
 	if err != nil {
 		return "", fmt.Errorf("PDF %q: %w", name, err)
 	}
 	return text, nil
 }
+
+var errNoText = errors.New("글자가 없다 (스캔한 이미지 PDF 일 수 있다)")
 
 // pdfText 는 PDF 에서 글자를 뽑는다. 글자가 없으면(스캔한 이미지 등) 에러다.
 func pdfText(data []byte) (text string, err error) {
@@ -95,7 +102,7 @@ func pdfText(data []byte) (text string, err error) {
 	}
 	text = strings.TrimSpace(string(b))
 	if text == "" {
-		return "", fmt.Errorf("글자가 없다 (스캔한 이미지 PDF 일 수 있다)")
+		return "", errNoText
 	}
 	return text, nil
 }

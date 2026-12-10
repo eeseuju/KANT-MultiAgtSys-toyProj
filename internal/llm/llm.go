@@ -10,6 +10,13 @@ import (
 type Message struct {
 	Role    string
 	Content string
+	Images  []Image // 이미지를 함께 보낼 때(이미지를 이해하는 모델만). 대부분은 비어 있다
+}
+
+// Image 는 메시지에 붙이는 이미지 하나. MIME 은 "image/jpeg" 같은 값.
+type Image struct {
+	MIME string
+	Data []byte
 }
 
 // Usage 는 한 번 호출해서 쓴 토큰 수.

@@ -3,6 +3,7 @@ package llm
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,15 +53,39 @@ type chatRequest struct {
 	Messages []chatMessage `json:"messages"`
 }
 
+// chatMessage 는 요청용이다. 이미지가 없으면 Content 는 문자열, 있으면 [글, 이미지...] 목록(OpenAI 호환 형식).
 type chatMessage struct {
 	Role    string `json:"role"`
-	Content string `json:"content"`
+	Content any    `json:"content"`
+}
+
+type contentPart struct {
+	Type     string    `json:"type"`
+	Text     string    `json:"text,omitempty"`
+	ImageURL *imageURL `json:"image_url,omitempty"`
+}
+
+type imageURL struct {
+	URL string `json:"url"`
+}
+
+func toChatMessage(m Message) chatMessage {
+	if len(m.Images) == 0 {
+		return chatMessage{Role: m.Role, Content: m.Content}
+	}
+	parts := []contentPart{{Type: "text", Text: m.Content}}
+	for _, im := range m.Images {
+		parts = append(parts, contentPart{Type: "image_url", ImageURL: &imageURL{URL: "data:" + im.MIME + ";base64," + base64.StdEncoding.EncodeToString(im.Data)}})
+	}
+	return chatMessage{Role: m.Role, Content: parts}
 }
 
 type chatResponse struct {
 	Model   string `json:"model"`
 	Choices []struct {
-		Message chatMessage `json:"message"`
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
 	} `json:"choices"`
 	Usage struct {
 		PromptTokens     int `json:"prompt_tokens"`
@@ -71,7 +96,7 @@ type chatResponse struct {
 func (l *HTTPLlm) Chat(ctx context.Context, msgs []Message) (Response, error) {
 	reqBody := chatRequest{Model: l.model}
 	for _, m := range msgs {
-		reqBody.Messages = append(reqBody.Messages, chatMessage{Role: m.Role, Content: m.Content})
+		reqBody.Messages = append(reqBody.Messages, toChatMessage(m))
 	}
 	payload, err := json.Marshal(reqBody)
 	if err != nil {
