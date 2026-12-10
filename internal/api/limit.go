@@ -47,3 +47,16 @@ func (l *limiter) allow(key string) (bool, time.Duration) {
 	h.n++
 	return true, 0
 }
+
+// exceeded 는 key 가 지금 창에서 이미 max 번을 채웠는지 본다. 횟수를 올리지는 않는다.
+// "실패한 횟수만 세는" 용도(allow 로 올리고 exceeded 로 막는다)에 쓴다.
+func (l *limiter) exceeded(key string) (bool, time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	h := l.hits[key]
+	if h == nil || now.Sub(h.start) >= l.window || h.n < l.max {
+		return false, 0
+	}
+	return true, l.window - now.Sub(h.start)
+}

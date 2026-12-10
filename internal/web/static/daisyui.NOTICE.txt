@@ -1,0 +1,3 @@
+daisyui.css 는 daisyUI 5.8.3 (MIT License, https://daisyui.com) 의 빌드된 CSS 를 그대로 가져온 파일이다.
+Copyright (c) 2020 Pouya Saadeghi. 수정하지 않았다.
+글꼴 SUIT 는 SUIT-Variable.woff2 (라이선스는 배포 전에 확인할 것).

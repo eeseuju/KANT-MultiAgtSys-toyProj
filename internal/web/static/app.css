@@ -1,0 +1,771 @@
+@font-face {
+  font-family: "SUIT Variable";
+  font-weight: 100 900;
+  src: url(SUIT-Variable.woff2) format("woff2-variations");
+}
+
+/* 화면 틀(버튼, 카드, 표, 탭, 입력, 배지, 진행바)은 daisyUI(daisyui.css) 클래스를 쓰고, 여기서는 색과 크기만 이 화면에 맞춘다.
+   이 파일은 daisyUI 보다 우선한다(daisyUI 는 @layer 안, 이 파일은 밖). */
+:root,
+[data-theme="light"] {
+  --color-base-100: #fff;
+  --color-base-200: #f2f2f2;
+  --color-base-300: #dde1e8;
+  --color-base-content: #111;
+  --color-primary: #1f2430;
+  --color-primary-content: #fff;
+  --color-neutral: #1f2430;
+  --color-neutral-content: #fff;
+  --color-secondary: #7048e8; /* 조건부합격 = 보라 */
+  --color-secondary-content: #fff;
+  --color-info: #1d4ed8;
+  --color-info-content: #fff;
+  --color-success: #2b8a3e;
+  --color-success-content: #fff;
+  --color-warning: #e8590c; /* 단계 완료 = 주황 */
+  --color-warning-content: #fff;
+  --color-error: #c92a2a;
+  --color-error-content: #fff;
+  --radius-box: 12px;
+  --radius-field: 8px;
+  --radius-selector: 99px;
+  --border: 1px;
+  --card-p: 16px;
+
+  --lc: #c9ced8;
+  --mute: #6b7280;
+  --floor: #eaf1fb;
+  --floor2: #e1eaf7;
+  --bub: #fff;
+  --bubink: #111;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--color-base-200);
+}
+body {
+  margin: 0;
+  font:
+    500 14px/1.5 "SUIT Variable",
+    "SUIT",
+    system-ui,
+    "Malgun Gothic",
+    sans-serif;
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+
+/* daisyUI 의 .btn 같은 display 규칙이 hidden 속성을 이기지 못하게 한다 */
+[hidden] {
+  display: none !important;
+}
+
+/* ---- 가운데 정렬 틀 ---- */
+html {
+  scrollbar-gutter: stable;
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+main.wrap {
+  padding-top: 20px;
+  padding-bottom: 40px;
+}
+.topbar {
+  background: var(--color-base-100);
+  border-bottom: 1px solid var(--color-base-300);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.topbar-in {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  flex-wrap: wrap;
+}
+.tok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tok input {
+  width: 230px;
+}
+.tok .fine {
+  margin: 0;
+}
+h1 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin: 0 0 4px;
+}
+.sub {
+  color: var(--mute);
+  margin: 0 0 16px;
+}
+.fine {
+  color: var(--mute);
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.fine.err {
+  color: var(--color-error);
+}
+.msg {
+  font-size: 12px;
+  margin: 0;
+  color: var(--mute);
+}
+.msg:empty {
+  display: none;
+}
+.msg.err {
+  color: var(--color-error);
+}
+.msg.ok {
+  color: var(--color-info);
+}
+.view {
+  display: none;
+}
+.view.on {
+  display: block;
+}
+.card {
+  box-shadow: 3px 3px 0 var(--lc);
+  margin-bottom: 16px;
+}
+.salchk {
+  width: 104px; /* 오른쪽 '심사 시작' 버튼과 같은 폭 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.subrow .drivebtn {
+  flex: 1;
+  width: auto;
+  height: 40px; /* 고정: 옆 칸 때문에 찌그러지지 않게 */
+  min-height: 40px;
+  font-size: 13px;
+}
+.drow {
+  align-items: center;
+}
+.drow #submit {
+  height: 40px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.ctr {
+  text-align: center !important;
+}
+.card-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+.select,
+.input,
+.textarea {
+  width: 100%;
+}
+.fieldset {
+  padding: 0;
+}
+.fieldset-legend {
+  color: var(--mute);
+  font-size: 12px;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.btn {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---- 심사 화면 배치 ---- */
+.staffgrid {
+  display: grid;
+  grid-template-columns: 500px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.col {
+  min-width: 0;
+}
+@media (max-width: 1000px) {
+  .staffgrid {
+    grid-template-columns: 1fr;
+  }
+}
+/* 아주 넓은 화면: ①② | ③ | ④ 세 열. 사무실(③)은 책상이 고정 좌표라 640px 이상이 필요하다 */
+@media (min-width: 1560px) {
+  /* ③ 과 왼쪽 ①② 는 높이를 맞춘다. 남는 높이는 사무실 바닥 / 접수 목록 카드가 차지한다 */
+  .a-prog {
+    align-self: stretch;
+    margin-bottom: 16px;
+  }
+  .staffgrid > .col:first-child {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  .a-list {
+    flex: 1; /* 둘 중 낮은 쪽이 높은 쪽 바닥에 맞춰 늘어난다 */
+  }
+  .a-prog .office {
+    flex: 1 1 auto;
+  }
+  .wrap {
+    max-width: 1640px;
+  }
+  .staffgrid {
+    grid-template-columns: 520px minmax(600px, 1fr) 360px;
+  }
+  .staffgrid > .col:last-child {
+    display: contents;
+  }
+}
+.jobgrid {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 800px) {
+  .jobgrid {
+    grid-template-columns: 1fr;
+  }
+}
+.btns {
+  display: flex;
+  gap: 6px;
+}
+.listhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.listhead .card-title {
+  margin: 0;
+}
+#tgl {
+  display: none;
+}
+@media (max-width: 1000px) {
+  #tgl {
+    display: inline-flex;
+  }
+}
+.card.collapsed #listbody,
+.card.collapsed .legend,
+.card.collapsed .filters {
+  display: none;
+}
+
+/* ---- ① 서류 입력 ---- */
+.subrow {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.subrow .btn {
+  width: 104px;
+  height: auto;
+  font-size: 15px;
+}
+.drop {
+  flex: 1;
+  border: 1px dashed #9aa3b2;
+  border-radius: 10px;
+  background: #fafbfc;
+  color: var(--mute);
+  padding: 10px;
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+.drop.over {
+  border-color: var(--color-info);
+  background: #e8f2ff;
+}
+#file {
+  display: none;
+}
+.drivebox {
+  border: 1px solid var(--color-base-300);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--color-base-200);
+}
+.drivelist {
+  margin-top: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  display: block;
+  padding: 0;
+}
+.drivelist li > button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.drivelist li > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drivelist li > button small {
+  flex: none;
+  color: var(--mute);
+}
+.drivelist .empty {
+  padding: 8px;
+}
+
+/* ---- ② 접수 목록 ---- */
+.filters {
+  display: flex;
+  gap: 8px;
+}
+.filters select {
+  width: 46%;
+}
+.filters input {
+  flex: 1;
+  min-width: 0;
+}
+#listbody {
+  max-height: 340px;
+  overflow: auto;
+}
+tr.cl {
+  cursor: pointer;
+}
+tr.cl.sel > td {
+  background: #e8f2ff;
+}
+.jn {
+  display: block;
+  font-size: 11px;
+  color: var(--mute);
+  line-height: 1.2;
+}
+.tm span {
+  display: block;
+  font-size: 11px;
+  color: var(--mute);
+  line-height: 1.2;
+}
+.tm b {
+  font-weight: 700;
+}
+.dec {
+  font-weight: 700;
+}
+.dec.pass {
+  color: var(--color-success);
+}
+.dec.hold {
+  color: var(--color-secondary);
+}
+.dec.fail {
+  color: var(--color-error);
+}
+.legend {
+  color: var(--mute);
+  font-size: 12px;
+}
+.empty {
+  color: var(--mute);
+  font-size: 13px;
+  padding: 14px;
+}
+
+/* ---- ③ 진행 상황: 사무실 ---- */
+.office {
+  position: relative;
+  min-height: 580px; /* 벽 90 + 바닥 490 */
+  box-sizing: border-box;
+  padding-top: 90px;
+  border-radius: 10px;
+  border: 0.5px solid var(--lc);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--floor) 0 38px,
+    var(--floor2) 38px 40px
+  );
+}
+.sp {
+  image-rendering: pixelated;
+  display: block;
+}
+.wall {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 90px;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: flex-end;
+  padding-bottom: 6px;
+  overflow: hidden;
+  background: #d6e2f5;
+  border-bottom: 4px solid #b9c9e6; /* 걸레받이 */
+}
+.stage {
+  position: relative;
+  width: 476px; /* 책상 묶음 폭(x 102~578). 사무실 폭이 이보다 넓으면 정가운데에 온다 */
+  height: 490px;
+  margin: 0 auto;
+  flex: none;
+}
+.desk {
+  position: absolute;
+  width: 136px;
+  height: 84px;
+}
+.desk .dsk,
+.desk .chr {
+  position: absolute;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.desk .dsk {
+  left: 0;
+  top: 0;
+  width: 136px;
+  height: 84px;
+  z-index: 2;
+  background-image: url(dsk.png);
+  background-size: 952px 84px;
+}
+.desk .chr {
+  left: 28px;
+  top: -60px;
+  width: 80px;
+  height: 112px;
+  z-index: 1;
+  background-image: url(chr.png);
+  background-size: 2800px 112px;
+}
+.desk.idle .chr {
+  opacity: 0.8;
+}
+.bubble {
+  position: absolute;
+  left: -7px;
+  top: -100px;
+  width: 150px;
+  height: 46px;
+  background: var(--bub);
+  color: var(--bubink);
+  border: 0.5px solid var(--lc);
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bubble:after {
+  content: "";
+  position: absolute;
+  left: 70px;
+  bottom: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--bub);
+  border-bottom: 0;
+}
+.bubble:before {
+  content: "";
+  position: absolute;
+  left: 69px;
+  bottom: -9px;
+  border: 6px solid transparent;
+  border-top-color: var(--lc);
+  border-bottom: 0;
+}
+.bubble .ic {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--ic);
+  flex: none;
+  color: #fff;
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+}
+.bubble .bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #0002;
+  overflow: hidden;
+}
+.bubble .bar b {
+  display: block;
+  height: 100%;
+  width: var(--p, 0%);
+  background: var(--ic);
+}
+.work .bubble .bar b {
+  animation: fill 1.6s linear infinite;
+}
+@keyframes fill {
+  from {
+    width: 10%;
+  }
+  to {
+    width: 95%;
+  }
+}
+.bubble.txt {
+  line-height: 1.3;
+}
+.bubble.txt .t {
+  flex: 1;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bubble.fail {
+  background: #ffe0e0;
+}
+.lab {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -30px;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.lab .nm {
+  background: #fff;
+  color: #111;
+  font-weight: 700;
+  border: 0.5px solid var(--lc);
+  border-radius: 99px;
+  padding: 0 9px;
+}
+.lab .chip {
+  font-weight: 700;
+  border-radius: 99px;
+  padding: 0 8px;
+  border: 0.5px solid transparent;
+}
+.chip.c-work {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.chip.c-done {
+  background: #ffe8cc;
+  color: #c2410c;
+}
+.chip.c-idle {
+  background: #fff;
+  color: #6b7280;
+  border-color: #dde1e8;
+}
+.chip.c-fail {
+  background: #ffe0e0;
+  color: #c92a2a;
+}
+
+/* ---- ③ 진행 상황: 가로 점 스테퍼 ---- */
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 4px auto 10px;
+  padding: 0 16px; /* 사무실보다 양옆 16px 안쪽에서 시작해 가운데 정렬 */
+}
+.dot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--mute);
+}
+.dot .ind {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e9ebf1;
+  color: #a3abb9;
+  font-size: 11px;
+  font-weight: 900;
+  flex: none;
+}
+.dot .ind svg {
+  width: 100%;
+  height: 100%;
+}
+.dot.done .ind {
+  background: #cfe0f8;
+  color: #3a68b0;
+}
+.dot.done .ind svg {
+  width: 12px;
+  height: 12px;
+}
+.dot.cur .ind {
+  background: #6f9be6; /* 완료(연한 파랑)보다 진해서 지금 단계가 구분된다 */
+  color: #fff;
+}
+.dot.bad .ind {
+  background: #f6c4c4;
+  color: #b03a3a;
+}
+.dot.done .lbl {
+  color: #4a76b8;
+}
+.dot.cur .lbl {
+  color: var(--color-base-content);
+  font-weight: 800;
+}
+.dot.bad .lbl {
+  color: #b03a3a;
+  font-weight: 800;
+}
+.spin svg {
+  animation: dotspin 2.4s linear infinite;
+}
+@keyframes dotspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin svg {
+    animation: none;
+  }
+}
+.conn {
+  flex: 1;
+  min-width: 10px;
+  height: 3px;
+  border-radius: 3px;
+  background: #e9ebf1;
+}
+.conn.done {
+  background: #cfe0f8;
+}
+.conn.half {
+  background: linear-gradient(90deg, #cfe0f8, #e9ebf1);
+}
+/* 좁은 폭에서는 지금 단계의 이름만 보인다 */
+@media (max-width: 720px) {
+  .dot:not(.cur):not(.bad) .lbl {
+    display: none;
+  }
+}
+
+/* ---- ④ 판단 내용 ---- */
+.detailgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.dh {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap; /* 좁은 칸에서 공고 제목이 길면 배지가 아래줄로 간다 */
+  gap: 4px 8px;
+  align-items: center;
+}
+.dh .dn {
+  white-space: nowrap; /* 이름이 글자 중간에서 끊기지 않게 */
+}
+.dh .dj {
+  word-break: keep-all; /* 공고 제목은 띄어쓰기에서만 줄이 바뀐다 */
+  min-width: 0;
+}
+.note {
+  background: #f6f7f9;
+  border: 1.5px solid #e1e4ea;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.note small {
+  color: var(--mute);
+  display: block;
+}
+.note.wide {
+  grid-column: 1 / -1;
+  white-space: pre-line;
+}
+
+/* ---- 공고 목록 ---- */
+/* 갤러리가 아니라 행 목록이다: 카드 안쪽 여백을 넘어 행 전체가 선택된다 */
+.joblist {
+  padding: 0;
+  margin: 0 calc(var(--card-p) * -1);
+  width: calc(100% + var(--card-p) * 2); /* daisyUI .menu 는 내용 폭(fit-content)이라 직접 편다 */
+  display: block;
+}
+.joblist li {
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid var(--color-base-300);
+}
+.joblist li:last-child {
+  border-bottom: 0;
+}
+.joblist li > button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 0;
+  padding: 10px var(--card-p);
+}
+/* 선택한 공고는 뒤집지 않고 연한 테두리와 살짝 눌린 느낌만 준다 */
+.joblist li > button.menu-active {
+  background: #f5f6f8;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px #c9ced8, inset 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.joblist li > button small {
+  color: var(--mute);
+}
+
+/* 가운데 칸이 좁아지면 사무실을 가로로 스크롤한다(책상 위치가 고정 좌표라서) */
+.office {
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  align-items: center; /* 사무실이 늘어나 높아져도 책상 묶음은 위아래 가운데 */
+}
+
+#notionlink {
+  border: 1px solid var(--color-base-300);
+}

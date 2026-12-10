@@ -35,11 +35,15 @@ type Graph = *engine.Compiled[screening.CandidateScreeningState]
 
 // Config 는 서버를 만드는 데 필요한 것들.
 type Config struct {
-	Graph      Graph
-	Saver      engine.Checkpointer // 그래프를 컴파일할 때 쓴 것과 같은 저장소
-	UploadDir  string              // 올라온 이력서를 두는 폴더. source.Local 의 Root 와 같아야 한다
-	Ctx        context.Context     // 심사 실행의 바탕 ctx (추적기가 붙어 있다). 요청 ctx 를 쓰면 응답과 함께 심사가 취소된다
-	RunTimeout time.Duration       // 심사 한 건의 제한 시간. 0 이면 5분
+	Graph       Graph
+	Saver       engine.Checkpointer // 그래프를 컴파일할 때 쓴 것과 같은 저장소
+	UploadDir   string              // 올라온 이력서를 두는 폴더. source.Local 의 Root 와 같아야 한다
+	Ctx         context.Context     // 심사 실행의 바탕 ctx (추적기가 붙어 있다). 요청 ctx 를 쓰면 응답과 함께 심사가 취소된다
+	RunTimeout  time.Duration       // 심사 한 건의 제한 시간. 0 이면 5분
+	Store       Store               // 접수 기록과 중복 표. nil 이면 메모리(재시작하면 사라짐)
+	StaffToken  string              // 담당자 API 의 토큰. 비면 담당자 API 는 꺼진다. 길이 검사는 부르는 쪽(main)에서 한다
+	NotionDBURL string              // 화면에 걸어 줄 Notion DB 주소(https). 비면 링크를 안 보여 준다
+	Drive       DriveReader         // 있으면 담당자가 Drive 파일을 이력서로 접수할 수 있다. nil 이면 그 입구는 501
 
 	MaxRuns       int              // 동시에 심사할 수 있는 건수. 0이면 3
 	SubmitsPerMin int              // IP 하나가 1분에 접수할 수 있는 횟수. 0이면 5
@@ -54,9 +58,10 @@ type Server struct {
 	limit *limiter
 	slots chan struct{} // 동시 심사 자리. 접수 때 하나 채우고 심사가 끝나면 비운다
 
-	mu    sync.Mutex
-	codes map[string][sha256.Size]byte // 접수 ID → 조회 코드의 해시. 코드 원문은 저장하지 않는다
-	seen  map[[sha256.Size]byte]string // (직무, 파일 내용)의 해시 -> 접수 ID. 중복 제출을 막는다
+	store     Store
+	staffHash [sha256.Size]byte // 담당자 토큰의 해시. 토큰 원문은 들고 있지 않는다
+	staffOn   bool
+	authFail  *limiter // 담당자 토큰을 틀린 횟수(IP별)
 }
 
 // New 는 서버를 만든다.
@@ -76,13 +81,20 @@ func New(cfg Config) *Server {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Server{
-		cfg:   cfg,
-		limit: newLimiter(cfg.SubmitsPerMin, time.Minute, cfg.Now),
-		slots: make(chan struct{}, cfg.MaxRuns),
-		codes: map[string][sha256.Size]byte{},
-		seen:  map[[sha256.Size]byte]string{},
+	if cfg.Store == nil {
+		cfg.Store = NewMemoryStore()
 	}
+	s := &Server{
+		cfg:      cfg,
+		limit:    newLimiter(cfg.SubmitsPerMin, time.Minute, cfg.Now),
+		slots:    make(chan struct{}, cfg.MaxRuns),
+		store:    cfg.Store,
+		authFail: newLimiter(10, time.Minute, cfg.Now),
+	}
+	if cfg.StaffToken != "" {
+		s.staffHash, s.staffOn = sha256.Sum256([]byte(cfg.StaffToken)), true
+	}
+	return s
 }
 
 // Handler 는 경로를 연결한 http.Handler 를 돌려준다.
@@ -90,6 +102,19 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/candidate/screen", s.submit)
 	mux.HandleFunc("GET /v1/candidate/{thread_id}/dossier", s.dossier)
+	mux.HandleFunc("GET /v1/jobs", s.listJobs)
+	mux.HandleFunc("GET /v1/jobs/{job_id}", s.getJob)
+	if s.staffOn {
+		mux.HandleFunc("POST /v1/staff/jobs", s.staffOnly(s.createJob))
+		mux.HandleFunc("PUT /v1/staff/jobs/{job_id}", s.staffOnly(s.updateJob))
+		mux.HandleFunc("POST /v1/staff/submissions", s.staffOnly(s.staffImport))
+		mux.HandleFunc("GET /v1/staff/drive/files", s.staffOnly(s.driveFiles))
+		mux.HandleFunc("GET /v1/staff/links", s.staffOnly(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, map[string]string{"notion_db_url": s.cfg.NotionDBURL})
+		}))
+		mux.HandleFunc("GET /v1/staff/submissions", s.staffOnly(s.staffList))
+		mux.HandleFunc("GET /v1/staff/submissions/{thread_id}", s.staffOnly(s.staffDetail))
+	}
 	return mux
 }
 
@@ -151,24 +176,21 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-func dedupeKey(role string, data []byte) [sha256.Size]byte {
+// dedupeKey 는 (scope, 파일 내용)을 알아보는 키다. scope 는 "job:<공고 ID>" 또는 "role:<직무 이름>" 이다. 16진수 문자열이다.
+func dedupeKey(scope string, data []byte) string {
 	h := sha256.New()
-	h.Write([]byte(role))
-	h.Write([]byte{0}) // 직무와 내용의 경계
+	h.Write([]byte(scope))
+	h.Write([]byte{0}) // scope 와 내용의 경계
 	h.Write(data)
-	var k [sha256.Size]byte
-	h.Sum(k[:0])
-	return k
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // existing 은 같은 접수가 이미 있고 아직 살아 있으면 그 ID 를 돌려준다. 실패한 접수는 다시 낼 수 있게 "없는 것"으로 본다.
 // stale 은 실패한 옛 접수의 ID 다(새 접수가 그 자리를 이어받는다).
-func (s *Server) existing(ctx context.Context, key [sha256.Size]byte) (live, stale string, err error) {
-	s.mu.Lock()
-	cur := s.seen[key]
-	s.mu.Unlock()
-	if cur == "" {
-		return "", "", nil
+func (s *Server) existing(ctx context.Context, key string) (live, stale string, err error) {
+	cur, err := s.store.Owner(ctx, key)
+	if err != nil || cur == "" {
+		return "", "", err
 	}
 	cp, err := s.cfg.Saver.LoadLatest(ctx, cur)
 	if err != nil {
@@ -178,17 +200,6 @@ func (s *Server) existing(ctx context.Context, key [sha256.Size]byte) (live, sta
 		return "", cur, nil
 	}
 	return cur, "", nil
-}
-
-// reserve 는 key 를 id 로 잡는다. 그 사이 다른 요청이 먼저 잡았다면(stale 이 아닌 값이 있으면) 그 ID 를 돌려준다.
-func (s *Server) reserve(key [sha256.Size]byte, id, stale string) (taken string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if cur, ok := s.seen[key]; ok && cur != stale {
-		return cur
-	}
-	s.seen[key] = id
-	return ""
 }
 
 func (s *Server) duplicate(w http.ResponseWriter, id string) {
@@ -216,11 +227,11 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.MultipartForm.RemoveAll()
 
-	role := strings.TrimSpace(r.FormValue("target_role"))
-	if role == "" || len([]rune(role)) > maxRoleLen {
-		writeErr(w, http.StatusBadRequest, "target_role 은 1~100자여야 합니다")
+	role, jd, scope, ok := s.resolveRole(w, r, strings.TrimSpace(r.FormValue("target_role")), strings.TrimSpace(r.FormValue("job_id")))
+	if !ok {
 		return
 	}
+	jobID := strings.TrimSpace(r.FormValue("job_id"))
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "file 항목이 없습니다")
@@ -246,7 +257,43 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	key := dedupeKey(role, data)
+	// 연봉 검사를 끄는 건 담당자만 한다. 후보자 경로는 누구나 부를 수 있어서, 담당자 토큰이 있을 때만 받는다.
+	skip := r.FormValue("skip_salary") == "1" && s.isStaff(r)
+	s.accept(w, r, role, jobID, jd, scope, ext, data, skip)
+}
+
+// resolveRole 은 공고(job_id)를 고르면 직무 이름과 공고 본문을 공고에서 가져오고(target_role 은 무시), 안 고르면 예전처럼 target_role 을 쓴다.
+// 실패하면 응답을 쓰고 ok=false 를 돌려준다. scope 는 중복을 가르는 기준이다: 공고 접수와 직무 이름만 적은 접수는 서로 다른 것으로 본다.
+func (s *Server) resolveRole(w http.ResponseWriter, r *http.Request, role, jobID string) (outRole, jd, scope string, ok bool) {
+	if !utf8.ValidString(role) { // 깨진 글자가 직무 이름으로 저장되고 LLM 에 가지 않게
+		writeErr(w, http.StatusBadRequest, "target_role 은 UTF-8 이어야 합니다")
+		return "", "", "", false
+	}
+	if jobID != "" {
+		job, err := s.store.GetJob(r.Context(), jobID)
+		if err != nil {
+			log.Printf("공고 조회 실패 %s: %v", jobID, err)
+			writeErr(w, http.StatusInternalServerError, "접수하지 못했습니다")
+			return "", "", "", false
+		}
+		if job == nil {
+			writeErr(w, http.StatusBadRequest, "공고를 찾을 수 없습니다")
+			return "", "", "", false
+		}
+		role, jd, scope = job.Title, job.Description, "job:"+job.ID
+	} else {
+		if role == "" || len([]rune(role)) > maxRoleLen {
+			writeErr(w, http.StatusBadRequest, "target_role 은 1~100자여야 합니다 (또는 job_id 로 공고를 고르세요)")
+			return "", "", "", false
+		}
+		scope = "role:" + role
+	}
+	return role, jd, scope, true
+}
+
+// accept 는 확인을 마친 이력서(내용 data, 확장자 ext)를 접수한다: 중복 확인, 심사 자리, 저장, 기록, 심사 시작.
+func (s *Server) accept(w http.ResponseWriter, r *http.Request, role, jobID, jd, scope, ext string, data []byte, skipSalary bool) {
+	key := dedupeKey(scope, data)
 	live, stale, err := s.existing(r.Context(), key)
 	if err != nil {
 		log.Printf("중복 확인 실패: %v", err)
@@ -266,27 +313,37 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, code := randHex(16), randHex(16)
-	if taken := s.reserve(key, id, stale); taken != "" { // 같은 파일이 동시에 두 번 들어온 경우
+	ctx := r.Context()
+	taken, err := s.store.Reserve(ctx, key, id, stale)
+	if err != nil {
+		<-s.slots
+		log.Printf("중복 표 기록 실패: %v", err)
+		writeErr(w, http.StatusInternalServerError, "접수하지 못했습니다")
+		return
+	}
+	if taken != "" { // 같은 파일이 동시에 두 번 들어온 경우
 		<-s.slots
 		s.duplicate(w, taken)
 		return
 	}
 	name := id + ext // 파일 이름은 서버가 정한다. 올린 이름은 쓰지 않는다
 	if err := s.save(name, data); err != nil {
-		s.mu.Lock()
-		delete(s.seen, key)
-		s.mu.Unlock()
-		<-s.slots
+		s.abort(key, id, "")
 		log.Printf("업로드 저장 실패: %v", err)
 		writeErr(w, http.StatusInternalServerError, "저장하지 못했습니다")
 		return
 	}
-	s.mu.Lock()
-	s.codes[id] = sha256.Sum256([]byte(code))
-	s.mu.Unlock()
+	sum := sha256.Sum256([]byte(code))
+	sub := Submission{ID: id, CodeHash: hex.EncodeToString(sum[:]), Role: role, ResumeFile: name, CreatedAt: s.cfg.Now(), JobID: jobID}
+	if err := s.store.Add(ctx, sub); err != nil {
+		s.abort(key, id, name)
+		log.Printf("접수 기록 실패: %v", err)
+		writeErr(w, http.StatusInternalServerError, "접수하지 못했습니다")
+		return
+	}
 
 	s.wg.Add(1)
-	go s.run(id, name, role)
+	go s.run(id, name, role, jd, skipSalary)
 
 	writeJSON(w, http.StatusAccepted, map[string]string{
 		"thread_id":   id,
@@ -312,35 +369,67 @@ func (s *Server) save(name string, data []byte) error {
 	return f.Close()
 }
 
-func (s *Server) run(id, resume, role string) {
+func (s *Server) run(id, resume, role, jd string, skipSalary bool) {
 	defer s.wg.Done()
 	defer func() { <-s.slots }()
 	ctx, cancel := context.WithTimeout(s.cfg.Ctx, s.cfg.RunTimeout)
 	defer cancel()
-	in := screening.CandidateScreeningState{ThreadID: id, ResumePath: resume, TargetRole: role}
+	in := screening.CandidateScreeningState{ThreadID: id, ResumePath: resume, TargetRole: role, JobDescription: jd, SkipSalary: skipSalary}
 	if _, err := s.cfg.Graph.Invoke(ctx, id, in); err != nil {
 		log.Printf("심사 실패 %s: %v", id, err) // 응답에는 원인을 싣지 않는다
 	}
 }
 
-// authorized 는 조회 코드가 맞는지 시간이 일정한 비교로 확인한다.
-func (s *Server) authorized(id, code string) bool {
-	s.mu.Lock()
-	want, ok := s.codes[id]
-	s.mu.Unlock()
+// abort 는 접수 도중 실패했을 때 잡아 둔 것을 되돌린다: 중복 키, (저장했다면) 파일, 심사 자리.
+func (s *Server) abort(key, id, file string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // 요청 ctx 는 이미 취소됐을 수 있다
+	defer cancel()
+	if err := s.store.Release(ctx, key, id); err != nil {
+		log.Printf("중복 키를 놓지 못했다 %s: %v", id, err)
+	}
+	if file != "" {
+		if root, err := os.OpenRoot(s.cfg.UploadDir); err == nil {
+			root.Remove(file)
+			root.Close()
+		}
+	}
+	<-s.slots
+}
+
+// authorized 는 조회 코드가 맞는지 시간이 일정한 비교로 확인한다. 없는 접수는 항상 틀린 것으로 본다.
+func (s *Server) authorized(ctx context.Context, id, code string) (bool, error) {
+	sub, err := s.store.Get(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	var want [sha256.Size]byte
+	known := false
+	if sub != nil {
+		if b, err := hex.DecodeString(sub.CodeHash); err == nil && len(b) == sha256.Size {
+			copy(want[:], b)
+			known = true
+		}
+	}
 	got := sha256.Sum256([]byte(code))
-	return subtle.ConstantTimeCompare(want[:], got[:]) == 1 && ok
+	return subtle.ConstantTimeCompare(want[:], got[:]) == 1 && known, nil
 }
 
 type dossierView struct {
 	Status        string `json:"status"` // pending, running, done, failed
+	Stage         string `json:"stage"`  // queued, intake, review, consensus, publish, done, failed
 	FinalDecision string `json:"final_decision,omitempty"`
 	IsConsensus   *bool  `json:"is_consensus,omitempty"`
 }
 
 func (s *Server) dossier(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("thread_id")
-	if !s.authorized(id, r.Header.Get("X-Access-Code")) {
+	ok, err := s.authorized(r.Context(), id, r.Header.Get("X-Access-Code"))
+	if err != nil {
+		log.Printf("조회 실패 %s: %v", id, err)
+		writeErr(w, http.StatusInternalServerError, "조회하지 못했습니다")
+		return
+	}
+	if !ok {
 		writeErr(w, http.StatusNotFound, "찾을 수 없습니다") // 없는 ID 와 틀린 코드를 구별해 주지 않는다
 		return
 	}
@@ -350,22 +439,20 @@ func (s *Server) dossier(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "조회하지 못했습니다")
 		return
 	}
-	if cp == nil {
-		writeJSON(w, http.StatusAccepted, dossierView{Status: "pending"})
-		return
+	status, stage := progress(cp)
+	v := dossierView{Status: status, Stage: stage}
+	code := http.StatusAccepted // 아직 끝나지 않았다
+	if status == "done" || status == "failed" {
+		code = http.StatusOK
 	}
-	switch cp.Status {
-	case engine.StatusDone:
+	if status == "done" {
 		var st screening.CandidateScreeningState
 		if err := json.Unmarshal(cp.State, &st); err != nil {
 			log.Printf("상태 해석 실패 %s: %v", id, err)
 			writeErr(w, http.StatusInternalServerError, "조회하지 못했습니다")
 			return
 		}
-		writeJSON(w, http.StatusOK, dossierView{Status: "done", FinalDecision: st.FinalDecision, IsConsensus: &st.IsConsensus})
-	case engine.StatusFailed:
-		writeJSON(w, http.StatusOK, dossierView{Status: "failed"})
-	default:
-		writeJSON(w, http.StatusAccepted, dossierView{Status: string(cp.Status)})
+		v.FinalDecision, v.IsConsensus = st.FinalDecision, &st.IsConsensus
 	}
+	writeJSON(w, code, v)
 }

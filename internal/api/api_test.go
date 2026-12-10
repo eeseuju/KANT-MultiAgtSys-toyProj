@@ -3,6 +3,8 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -179,12 +181,13 @@ func TestCodeNotStoredInPlaintext(t *testing.T) {
 	e := newEnv(t, fakeLlm{})
 	rc := submitOK(t, e)
 	waitDone(t, e)
-	e.srv.mu.Lock()
-	defer e.srv.mu.Unlock()
-	for _, h := range e.srv.codes {
-		if strings.Contains(string(h[:]), rc.AccessCode) {
-			t.Fatal("코드 원문이 저장돼 있다")
-		}
+	sub, err := e.srv.store.Get(context.Background(), rc.ThreadID)
+	if err != nil || sub == nil {
+		t.Fatalf("접수 기록: %v %v", sub, err)
+	}
+	sum := sha256.Sum256([]byte(rc.AccessCode))
+	if sub.CodeHash == rc.AccessCode || sub.CodeHash != hex.EncodeToString(sum[:]) {
+		t.Fatalf("저장된 값이 코드의 해시가 아니다: %q", sub.CodeHash)
 	}
 }
 
@@ -288,14 +291,16 @@ func TestIDsAreUnique(t *testing.T) {
 
 func TestWaitHonorsContext(t *testing.T) {
 	gate := make(chan struct{})
-	defer close(gate)
 	e := newEnv(t, blockedLlm{gate})
 	submitOK(t, e)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	if err := e.srv.Wait(ctx); err == nil {
+	err := e.srv.Wait(ctx)
+	cancel()
+	if err == nil {
 		t.Fatal("끝나지 않았는데 nil")
 	}
+	close(gate)
+	waitDone(t, e) // 남은 심사가 끝나야 임시 폴더를 지울 수 있다
 }
 
 func TestPDFMagicAndRealPDF(t *testing.T) {
