@@ -63,7 +63,7 @@ KANT-MultiAgtSys-toyProj/
 │  ├─ web/                        # 담당자 화면을 내려 주는 코드
 │  │  └─ static/                  #   HTML, CSS, JS, 폰트, 픽셀 스프라이트(office/)
 │  ├─ llm/                        # OpenAI 호환 chat/completions 호출 (http.go, 이미지 첨부 포함), 시험용 가짜 모델(mock.go)
-│  ├─ mcpclient/                  # 연봉(salary.go), Notion(notion.go), Drive(drive.go) MCP 클라이언트 (MCP를 아는 코드는 여기에만)
+│  ├─ mcpclient/                  # 연봉(salary.go), Notion(notion.go), Drive(drive.go) MCP 클라이언트
 │  ├─ salarymcp/, echomcp/        # MCP 서버 구현
 │  ├─ publish/                    # 결과 발행 (publish.go: 파일, notion.go: Notion 행)
 │  ├─ source/                     # 이력서 읽기
@@ -79,13 +79,13 @@ KANT-MultiAgtSys-toyProj/
 
 **[참고] 계층 구조**
 
-| 계층 | 위치 | 내용 |
-| --- | --- | --- |
-| 진입점 | `cmd/`, `internal/web/` | 실행 파일, 담당자 화면 |
-| 응용 | `internal/api/` | 접수, 중복 방어, 요청 제한, 공고, 담당자 인증 |
-| 도메인 | `internal/domain/`, `internal/screening/` | 접수·공고와 저장소 약속, 심사 상태·결정·합의 규칙 |
-| 범용 기반 | `internal/engine/` | 심사 내용을 모르는 그래프 엔진 |
-| 어댑터 | `llm/`, `mcpclient/`, `publish/`, `source/`, `langfuse/`, `engine/postgres.go`, `api/store.go` | 모델, MCP, 파일, DB 같은 바깥 연동. 안쪽이 정한 인터페이스(`screening.Deps`, `domain.Store` 등)를 구현한다 |
+| 계층      | 위치                                                                                           | 내용                                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 진입점    | `cmd/`, `internal/web/`                                                                        | 실행 파일, 담당자 화면                                                                                     |
+| 응용      | `internal/api/`                                                                                | 접수, 중복 방어, 요청 제한, 공고, 담당자 인증                                                              |
+| 도메인    | `internal/domain/`, `internal/screening/`                                                      | 접수·공고와 저장소 약속, 심사 상태·결정·합의 규칙                                                          |
+| 범용 기반 | `internal/engine/`                                                                             | 심사 내용을 모르는 그래프 엔진                                                                             |
+| 어댑터    | `llm/`, `mcpclient/`, `publish/`, `source/`, `langfuse/`, `engine/postgres.go`, `api/store.go` | 모델, MCP, 파일, DB 같은 바깥 연동. 안쪽이 정한 인터페이스(`screening.Deps`, `domain.Store` 등)를 구현한다 |
 
 - 의존은 안쪽으로만 향한다. `cmd → api → screening → engine`, 어댑터는 인터페이스를 구현해서 `cmd`에서 끼워 넣는다.
 - 완전히 분리하지는 못했다. `publish.Dossier`에는 Notion 데이터베이스 열이 섞여 있고, 심사 상태에 화면 옵션(`skip_salary`)이 들어 있다.
