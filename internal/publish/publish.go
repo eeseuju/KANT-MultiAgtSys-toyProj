@@ -15,6 +15,13 @@ type Dossier struct {
 	ID        string // 접수 ID. 같은 이름의 지원자가 서로 덮어쓰지 않게 파일 이름에 붙는다
 	Applicant string // 파일 이름에 쓰인다
 	Markdown  string
+
+	// 아래는 Notion 데이터베이스 열이다. 파일 발행기는 쓰지 않는다. 빈 값은 열을 비워 둔다.
+	Role      string
+	Decision  string
+	Years     int
+	Consensus bool
+	Salary    string // 연봉 사전 검증 결과 한 문장
 }
 
 // Publisher 는 문서를 내보내고 그 위치(파일 경로 또는 URL)를 돌려준다.
