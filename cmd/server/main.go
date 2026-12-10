@@ -18,6 +18,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"hrscreener/internal/api"
+	"hrscreener/internal/domain"
 	"hrscreener/internal/engine"
 	"hrscreener/internal/envfile"
 	"hrscreener/internal/googleauth"
@@ -56,7 +57,7 @@ func run() error {
 	var model llm.Llm = l
 
 	var saver engine.Checkpointer = engine.NewMemorySaver()
-	var store api.Store = api.NewMemoryStore()
+	var store domain.Store = api.NewMemoryStore()
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		db, err := sql.Open("pgx", url)
 		if err != nil {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"hrscreener/internal/domain"
 	"hrscreener/internal/engine"
 	"hrscreener/internal/screening"
 )
@@ -97,7 +98,7 @@ type staffDetail struct {
 }
 
 // load 는 접수 기록과 마지막 체크포인트로 항목을 만든다. 상태가 아직 없으면 state 는 nil.
-func (s *Server) load(r *http.Request, sub Submission) (staffItem, *screening.CandidateScreeningState, *engine.Checkpoint, error) {
+func (s *Server) load(r *http.Request, sub domain.Submission) (staffItem, *screening.CandidateScreeningState, *engine.Checkpoint, error) {
 	cp, err := s.cfg.Saver.LoadLatest(r.Context(), sub.ID)
 	if err != nil {
 		return staffItem{}, nil, nil, err

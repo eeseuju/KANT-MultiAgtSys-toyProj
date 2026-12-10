@@ -10,10 +10,12 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
+
+	"hrscreener/internal/domain"
 )
 
 // testStoreContract 는 Store 구현이면 누구나 지켜야 하는 약속을 확인한다. 메모리와 Postgres 가 같은 시험을 통과한다.
-func testStoreContract(t *testing.T, st Store) {
+func testStoreContract(t *testing.T, st domain.Store) {
 	ctx := context.Background()
 
 	if got, err := st.Owner(ctx, "k1"); err != nil || got != "" {
@@ -73,12 +75,12 @@ func testStoreContract(t *testing.T, st Store) {
 	// 접수 기록
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i, id := range []string{"s1", "s2", "s3"} {
-		err := st.Add(ctx, Submission{ID: id, CodeHash: "h" + id, Role: "백엔드", ResumeFile: id + ".txt", CreatedAt: base.Add(time.Duration(i) * time.Minute)})
+		err := st.Add(ctx, domain.Submission{ID: id, CodeHash: "h" + id, Role: "백엔드", ResumeFile: id + ".txt", CreatedAt: base.Add(time.Duration(i) * time.Minute)})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := st.Add(ctx, Submission{ID: "s1", CodeHash: "x", Role: "x", ResumeFile: "x", CreatedAt: base}); err == nil {
+	if err := st.Add(ctx, domain.Submission{ID: "s1", CodeHash: "x", Role: "x", ResumeFile: "x", CreatedAt: base}); err == nil {
 		t.Error("같은 ID 를 두 번 넣을 수 있다")
 	}
 	got, err := st.Get(ctx, "s2")
@@ -150,16 +152,16 @@ func hasQuery(url string) bool {
 }
 
 // testJobsContract 는 공고 저장 약속을 확인한다.
-func testJobsContract(t *testing.T, st Store) {
+func testJobsContract(t *testing.T, st domain.Store) {
 	ctx := context.Background()
 	base := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	for i, id := range []string{"j1", "j2", "j3"} {
-		err := st.CreateJob(ctx, Job{ID: id, Title: "제목" + id, Description: "본문 " + id + "\n둘째 줄", CreatedAt: base.Add(time.Duration(i) * time.Minute)})
+		err := st.CreateJob(ctx, domain.Job{ID: id, Title: "제목" + id, Description: "본문 " + id + "\n둘째 줄", CreatedAt: base.Add(time.Duration(i) * time.Minute)})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := st.CreateJob(ctx, Job{ID: "j1", Title: "x", Description: "x", CreatedAt: base}); err == nil {
+	if err := st.CreateJob(ctx, domain.Job{ID: "j1", Title: "x", Description: "x", CreatedAt: base}); err == nil {
 		t.Error("같은 공고 ID 를 두 번 넣을 수 있다")
 	}
 	got, err := st.GetJob(ctx, "j2")
@@ -174,7 +176,7 @@ func testJobsContract(t *testing.T, st Store) {
 		t.Fatalf("ListJobs(2): %+v %v", list, err)
 	}
 	// 접수 기록의 공고 ID 도 저장된다
-	sub := Submission{ID: "withjob", CodeHash: "h", Role: "r", ResumeFile: "f", CreatedAt: base, JobID: "j2"}
+	sub := domain.Submission{ID: "withjob", CodeHash: "h", Role: "r", ResumeFile: "f", CreatedAt: base, JobID: "j2"}
 	if err := st.Add(ctx, sub); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +184,7 @@ func testJobsContract(t *testing.T, st Store) {
 		t.Fatalf("JobID: %+v", got)
 	}
 	// 공고로 거른 목록
-	if err := st.Add(ctx, Submission{ID: "otherjob", CodeHash: "h", Role: "r", ResumeFile: "g", CreatedAt: base.Add(time.Hour), JobID: "j3"}); err != nil {
+	if err := st.Add(ctx, domain.Submission{ID: "otherjob", CodeHash: "h", Role: "r", ResumeFile: "g", CreatedAt: base.Add(time.Hour), JobID: "j3"}); err != nil {
 		t.Fatal(err)
 	}
 	if l, err := st.List(ctx, 10, "j2"); err != nil || len(l) != 1 || l[0].ID != "withjob" {

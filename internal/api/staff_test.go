@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"hrscreener/internal/domain"
 	"hrscreener/internal/engine"
 	"hrscreener/internal/llm"
 	"hrscreener/internal/screening"
@@ -272,7 +273,7 @@ type flakyStore struct {
 	failAdd, failReserve bool
 }
 
-func (f *flakyStore) Add(ctx context.Context, s Submission) error {
+func (f *flakyStore) Add(ctx context.Context, s domain.Submission) error {
 	if f.failAdd {
 		return errors.New("add 실패(시험)")
 	}
@@ -350,7 +351,7 @@ func TestDetailShowsBranchThatFinishedFirst(t *testing.T) {
 	e := newEnv(t, fakeLlm{}, withStaff)
 	ctx := context.Background()
 	const id = "id-branch"
-	if err := e.srv.store.Add(ctx, Submission{ID: id, Role: "백엔드", CreatedAt: time.Now()}); err != nil {
+	if err := e.srv.store.Add(ctx, domain.Submission{ID: id, Role: "백엔드", CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	entry, _ := json.Marshal(screening.CandidateScreeningState{ThreadID: id, TargetRole: "백엔드"})

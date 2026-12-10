@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"hrscreener/internal/domain"
 	"hrscreener/internal/engine"
 	"hrscreener/internal/screening"
 )
@@ -40,7 +41,7 @@ type Config struct {
 	UploadDir   string              // 올라온 이력서를 두는 폴더. source.Local 의 Root 와 같아야 한다
 	Ctx         context.Context     // 심사 실행의 바탕 ctx (추적기가 붙어 있다). 요청 ctx 를 쓰면 응답과 함께 심사가 취소된다
 	RunTimeout  time.Duration       // 심사 한 건의 제한 시간. 0 이면 5분
-	Store       Store               // 접수 기록과 중복 표. nil 이면 메모리(재시작하면 사라짐)
+	Store       domain.Store        // 접수 기록과 중복 표. nil 이면 메모리(재시작하면 사라짐)
 	StaffToken  string              // 담당자 API 의 토큰. 비면 담당자 API 는 꺼진다. 길이 검사는 부르는 쪽(main)에서 한다
 	NotionDBURL string              // 화면에 걸어 줄 Notion DB 주소(https). 비면 링크를 안 보여 준다
 	Drive       DriveReader         // 있으면 담당자가 Drive 파일을 이력서로 접수할 수 있다. nil 이면 그 입구는 501
@@ -58,7 +59,7 @@ type Server struct {
 	limit *limiter
 	slots chan struct{} // 동시 심사 자리. 접수 때 하나 채우고 심사가 끝나면 비운다
 
-	store     Store
+	store     domain.Store
 	staffHash [sha256.Size]byte // 담당자 토큰의 해시. 토큰 원문은 들고 있지 않는다
 	staffOn   bool
 	authFail  *limiter // 담당자 토큰을 틀린 횟수(IP별)
@@ -334,7 +335,7 @@ func (s *Server) accept(w http.ResponseWriter, r *http.Request, role, jobID, jd,
 		return
 	}
 	sum := sha256.Sum256([]byte(code))
-	sub := Submission{ID: id, CodeHash: hex.EncodeToString(sum[:]), Role: role, ResumeFile: name, CreatedAt: s.cfg.Now(), JobID: jobID}
+	sub := domain.Submission{ID: id, CodeHash: hex.EncodeToString(sum[:]), Role: role, ResumeFile: name, CreatedAt: s.cfg.Now(), JobID: jobID}
 	if err := s.store.Add(ctx, sub); err != nil {
 		s.abort(key, id, name)
 		log.Printf("접수 기록 실패: %v", err)

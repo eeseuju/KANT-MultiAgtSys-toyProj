@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"hrscreener/internal/domain"
 )
 
 const (
@@ -69,7 +71,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	j := Job{ID: randHex(8), Title: title, Description: desc, CreatedAt: s.cfg.Now()}
+	j := domain.Job{ID: randHex(8), Title: title, Description: desc, CreatedAt: s.cfg.Now()}
 	if err := s.store.CreateJob(r.Context(), j); err != nil {
 		log.Printf("공고 저장 실패: %v", err)
 		writeErr(w, http.StatusInternalServerError, "저장하지 못했습니다")
