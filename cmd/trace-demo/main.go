@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"hrscreener/internal/engine"
+	"hrscreener/internal/envfile"
 	"hrscreener/internal/langfuse"
 	"hrscreener/internal/llm"
 	"hrscreener/internal/mcpclient"
@@ -45,6 +46,7 @@ func (c *canned) Chat(_ context.Context, msgs []llm.Message) (llm.Response, erro
 }
 
 func main() {
+	envfile.Must(".env") // 있으면 .env 의 값을 쓴다(터미널에서 정한 값이 우선)
 	lf, err := langfuse.NewFromEnv()
 	if err != nil {
 		log.Fatal(err)

@@ -8,10 +8,12 @@ import (
 	"os"
 	"time"
 
+	"hrscreener/internal/envfile"
 	"hrscreener/internal/langfuse"
 )
 
 func main() {
+	envfile.Must(".env") // 있으면 .env 의 값을 쓴다(터미널에서 정한 값이 우선)
 	if len(os.Args) != 2 {
 		fmt.Fprintln(os.Stderr, "사용법: go run ./cmd/prompt-get<이름>")
 		os.Exit(2)

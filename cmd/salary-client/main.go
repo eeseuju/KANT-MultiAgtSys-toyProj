@@ -9,10 +9,12 @@ import (
 	"os"
 	"strconv"
 
+	"hrscreener/internal/envfile"
 	"hrscreener/internal/mcpclient"
 )
 
 func main() {
+	envfile.Must(".env") // 있으면 .env 의 값을 쓴다(터미널에서 정한 값이 우선)
 	if len(os.Args) != 3 {
 		log.Fatal("사용법: salary-client <연차> <희망연봉(만원)>")
 	}

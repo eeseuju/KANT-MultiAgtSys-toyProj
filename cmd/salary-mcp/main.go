@@ -7,10 +7,12 @@ import (
 	"os"
 	"time"
 
+	"hrscreener/internal/envfile"
 	"hrscreener/internal/salarymcp"
 )
 
 func main() {
+	envfile.Must(".env") // 있으면 .env 의 값을 쓴다(터미널에서 정한 값이 우선)
 	addr := os.Getenv("SALARY_MCP_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8081" // 이 PC 안에서만 받는다. 인증이 없으므로 바깥에 열지 않는다.

@@ -10,11 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"hrscreener/internal/envfile"
 	"hrscreener/internal/langfuse"
 	"hrscreener/prompts"
 )
 
 func main() {
+	envfile.Must(".env") // 있으면 .env 의 값을 쓴다(터미널에서 정한 값이 우선)
 	c, err := langfuse.NewFromEnv()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
