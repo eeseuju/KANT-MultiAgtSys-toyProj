@@ -5,3 +5,7 @@
 *.exe
 uploads/
 out/
+.tokens/
+
+# Postgres 실제 값 파일(U15). 견본 deploy/hr-pg.env.example.yaml 은 올린다
+deploy/hr-pg.env.yaml
