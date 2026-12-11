@@ -39,7 +39,7 @@ func NewLLMOCR(l llm.Llm) OCR {
 }
 
 // pdfJPEGs 는 PDF 안에 들어 있는 JPEG 이미지(DCTDecode)를 파일에 나온 순서대로 꺼낸다.
-// shortcut: JPEG 만 지원한다(스캔·캡처 PDF 대부분이 JPEG). 다른 방식(FlateDecode 원본 비트맵, JPEG2000)은 못 읽는다. 필요해지면 PNG 로 바꿔 보내는 코드를 더한다.
+// JPEG 만 지원한다(스캔·캡처 PDF 대부분이 JPEG). 다른 방식(FlateDecode 원본 비트맵, JPEG2000)은 못 읽는다. 필요해지면 PNG 로 바꿔 보내는 코드를 더한다.
 func pdfJPEGs(data []byte) [][]byte {
 	var out [][]byte
 	rest := data

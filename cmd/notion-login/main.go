@@ -1,4 +1,4 @@
-// notion-login 은 Notion MCP 에 브라우저로 한 번 로그인해 토큰을 저장하고, 도구 목록을 출력해 연결을 확인한다.
+// [진입점] notion-login 은 Notion MCP 에 브라우저로 한 번 로그인해 토큰을 저장하고, 도구 목록을 출력해 연결을 확인한다.
 // 사용: go run ./cmd/notion-login        (토큰이 있으면 로그인 없이 도구 목록만 본다)
 //
 //	go run ./cmd/notion-login -relogin  (처음부터 다시 로그인)

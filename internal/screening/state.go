@@ -1,4 +1,4 @@
-// Package screening 은 채용 서류 심사 그래프(상태, 노드, 연결)를 담는다.
+// [도메인] Package screening 은 채용 서류 심사 그래프(상태, 노드, 연결)를 담는다.
 package screening
 
 import "hrscreener/internal/engine"

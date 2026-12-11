@@ -87,7 +87,7 @@ const (
 )
 
 // List 는 query 가 비면 최근 파일을, 아니면 제목에 query 가 든 파일을 돌려준다. 폴더는 뺀다.
-// FolderID 가 있으면 그 폴더 아래(하위 폴더 포함)의 파일만 돌려준다. 이것은 고르기 화면을 좁힐 뿐 읽기 권한의 경계는 아니다(shortcut: 접수 때 파일이 폴더 안에 있는지는 다시 확인하지 않는다).
+// FolderID 가 있으면 그 폴더 아래(하위 폴더 포함)의 파일만 돌려준다. 이것은 고르기 화면을 좁힐 뿐 읽기 권한의 경계는 아니다.
 func (d *Drive) List(ctx context.Context, query string) (files []source.DriveFile, err error) {
 	tool, args := "list_recent_files", map[string]any{"pageSize": driveListSize, "excludeContentSnippets": true}
 	if query != "" || d.FolderID != "" {

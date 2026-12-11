@@ -1,4 +1,4 @@
-// Package source 는 이력서 원문을 가져오는 곳이다. 지금은 로컬 폴더, U14 에서 Google Drive 가 추가된다.
+// [어댑터] Package source 는 이력서 원문을 가져오는 곳이다. 로컬 폴더의 파일을 읽는다. (Google Drive 파일의 글자는 mcpclient 가 가져온다)
 package source
 
 import (

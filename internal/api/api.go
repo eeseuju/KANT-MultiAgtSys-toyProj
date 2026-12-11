@@ -1,4 +1,4 @@
-// Package api 는 지원자가 이력서를 제출하고 결과를 조회하는 HTTP 입구다.
+// [표현·응용] Package api 는 지원자가 이력서를 제출하고 결과를 조회하는 HTTP 입구다.
 package api
 
 import (
@@ -98,7 +98,7 @@ func New(cfg Config) *Server {
 	return s
 }
 
-// Handler 는 경로를 연결한 http.Handler 를 돌려준다.
+// [표현] Handler 는 경로를 연결한 http.Handler 를 돌려준다.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/candidate/screen", s.submit)
@@ -119,7 +119,7 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-// Wait 는 진행 중인 심사가 끝나기를 기다린다. ctx 가 끝나면 기다림을 그만둔다.
+// [응용] Wait 는 진행 중인 심사가 끝나기를 기다린다. ctx 가 끝나면 기다림을 그만둔다.
 func (s *Server) Wait(ctx context.Context) error {
 	done := make(chan struct{})
 	go func() { s.wg.Wait(); close(done) }()
@@ -131,12 +131,14 @@ func (s *Server) Wait(ctx context.Context) error {
 	}
 }
 
+// [표현] JSON 응답을 쓴다.
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
 }
 
+// [표현] {"error": 메시지} 응답을 쓴다.
 func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
@@ -149,7 +151,7 @@ func randHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// checkUpload 는 확장자와 내용이 맞는지 본다. 이름은 믿지 않는다.
+// [표현] checkUpload 는 확장자와 내용이 맞는지 본다. 이름은 믿지 않는다.
 func checkUpload(ext string, data []byte) error {
 	if len(data) == 0 {
 		return errors.New("빈 파일입니다")
@@ -167,7 +169,7 @@ func checkUpload(ext string, data []byte) error {
 	return nil
 }
 
-// clientIP 는 연결 상대의 IP 다. X-Forwarded-For 같은 헤더는 클라이언트가 마음대로 쓸 수 있어 믿지 않는다.
+// [표현] clientIP 는 연결 상대의 IP 다. X-Forwarded-For 같은 헤더는 클라이언트가 마음대로 쓸 수 있어 믿지 않는다.
 // 프록시 뒤에서는 모든 요청이 프록시 IP 하나로 보인다. 프록시를 두면 믿을 수 있는 프록시가 붙인 헤더만 읽게 바꾼다.
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -177,7 +179,7 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-// dedupeKey 는 (scope, 파일 내용)을 알아보는 키다. scope 는 "job:<공고 ID>" 또는 "role:<직무 이름>" 이다. 16진수 문자열이다.
+// [응용] dedupeKey 는 (scope, 파일 내용)을 알아보는 키다. scope 는 "job:<공고 ID>" 또는 "role:<직무 이름>" 이다. 16진수 문자열이다.
 func dedupeKey(scope string, data []byte) string {
 	h := sha256.New()
 	h.Write([]byte(scope))
@@ -186,7 +188,7 @@ func dedupeKey(scope string, data []byte) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// existing 은 같은 접수가 이미 있고 아직 살아 있으면 그 ID 를 돌려준다. 실패한 접수는 다시 낼 수 있게 "없는 것"으로 본다.
+// [응용] existing 은 같은 접수가 이미 있고 아직 살아 있으면 그 ID 를 돌려준다. 실패한 접수는 다시 낼 수 있게 "없는 것"으로 본다.
 // stale 은 실패한 옛 접수의 ID 다(새 접수가 그 자리를 이어받는다).
 func (s *Server) existing(ctx context.Context, key string) (live, stale string, err error) {
 	cur, err := s.store.Owner(ctx, key)
@@ -203,6 +205,7 @@ func (s *Server) existing(ctx context.Context, key string) (live, stale string, 
 	return cur, "", nil
 }
 
+// [표현] 중복 접수에 409 와 기존 접수 ID 를 쓴다.
 func (s *Server) duplicate(w http.ResponseWriter, id string) {
 	writeJSON(w, http.StatusConflict, map[string]string{
 		"error":     "같은 직무로 같은 이력서가 이미 접수되어 있습니다",
@@ -210,6 +213,7 @@ func (s *Server) duplicate(w http.ResponseWriter, id string) {
 	})
 }
 
+// [표현·응용] 공개 접수 입구: 요청 제한, 입력 읽기, 직무 결정, 접수.
 func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	if ok, wait := s.limit.allow(clientIP(r)); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
@@ -263,7 +267,7 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	s.accept(w, r, role, jobID, jd, scope, ext, data, skip)
 }
 
-// resolveRole 은 공고(job_id)를 고르면 직무 이름과 공고 본문을 공고에서 가져오고(target_role 은 무시), 안 고르면 예전처럼 target_role 을 쓴다.
+// [표현·응용] resolveRole 은 공고(job_id)를 고르면 직무 이름과 공고 본문을 공고에서 가져오고(target_role 은 무시), 안 고르면 예전처럼 target_role 을 쓴다.
 // 실패하면 응답을 쓰고 ok=false 를 돌려준다. scope 는 중복을 가르는 기준이다: 공고 접수와 직무 이름만 적은 접수는 서로 다른 것으로 본다.
 func (s *Server) resolveRole(w http.ResponseWriter, r *http.Request, role, jobID string) (outRole, jd, scope string, ok bool) {
 	if !utf8.ValidString(role) { // 깨진 글자가 직무 이름으로 저장되고 LLM 에 가지 않게
@@ -292,7 +296,7 @@ func (s *Server) resolveRole(w http.ResponseWriter, r *http.Request, role, jobID
 	return role, jd, scope, true
 }
 
-// accept 는 확인을 마친 이력서(내용 data, 확장자 ext)를 접수한다: 중복 확인, 심사 자리, 저장, 기록, 심사 시작.
+// [표현·응용] accept 는 확인을 마친 이력서(내용 data, 확장자 ext)를 접수한다: 중복 확인, 심사 자리, 저장, 기록, 심사 시작.
 func (s *Server) accept(w http.ResponseWriter, r *http.Request, role, jobID, jd, scope, ext string, data []byte, skipSalary bool) {
 	key := dedupeKey(scope, data)
 	live, stale, err := s.existing(r.Context(), key)
@@ -352,7 +356,7 @@ func (s *Server) accept(w http.ResponseWriter, r *http.Request, role, jobID, jd,
 	})
 }
 
-// save 는 UploadDir 안에만 쓴다. (os.Root 가 폴더 밖으로 나가는 것을 막는다)
+// [응용] save 는 UploadDir 안에만 쓴다. (os.Root 가 폴더 밖으로 나가는 것을 막는다)
 func (s *Server) save(name string, data []byte) error {
 	root, err := os.OpenRoot(s.cfg.UploadDir)
 	if err != nil {
@@ -370,6 +374,7 @@ func (s *Server) save(name string, data []byte) error {
 	return f.Close()
 }
 
+// [응용] 심사 한 건을 그래프로 돌린다. 끝나면 심사 자리를 돌려준다.
 func (s *Server) run(id, resume, role, jd string, skipSalary bool) {
 	defer s.wg.Done()
 	defer func() { <-s.slots }()
@@ -381,7 +386,7 @@ func (s *Server) run(id, resume, role, jd string, skipSalary bool) {
 	}
 }
 
-// abort 는 접수 도중 실패했을 때 잡아 둔 것을 되돌린다: 중복 키, (저장했다면) 파일, 심사 자리.
+// [응용] abort 는 접수 도중 실패했을 때 잡아 둔 것을 되돌린다: 중복 키, (저장했다면) 파일, 심사 자리.
 func (s *Server) abort(key, id, file string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // 요청 ctx 는 이미 취소됐을 수 있다
 	defer cancel()
@@ -397,7 +402,7 @@ func (s *Server) abort(key, id, file string) {
 	<-s.slots
 }
 
-// authorized 는 조회 코드가 맞는지 시간이 일정한 비교로 확인한다. 없는 접수는 항상 틀린 것으로 본다.
+// [응용] authorized 는 조회 코드가 맞는지 시간이 일정한 비교로 확인한다. 없는 접수는 항상 틀린 것으로 본다.
 func (s *Server) authorized(ctx context.Context, id, code string) (bool, error) {
 	sub, err := s.store.Get(ctx, id)
 	if err != nil {
@@ -422,6 +427,7 @@ type dossierView struct {
 	IsConsensus   *bool  `json:"is_consensus,omitempty"`
 }
 
+// [표현] 접수 ID 와 조회 코드로 결과 문서를 돌려준다.
 func (s *Server) dossier(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("thread_id")
 	ok, err := s.authorized(r.Context(), id, r.Header.Get("X-Access-Code"))

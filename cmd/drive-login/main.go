@@ -1,5 +1,5 @@
-// drive-login 은 Google Drive MCP 에 브라우저로 한 번 로그인해 토큰을 저장하고, 도구 목록과 최근 파일 몇 개를 출력해 연결을 확인한다.
-// 사전 준비: Google Cloud 콘솔에서 데스크톱 클라이언트를 만들어 .env 에 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (U14 가이드 2부).
+// [진입점] drive-login 은 Google Drive MCP 에 브라우저로 한 번 로그인해 토큰을 저장하고, 도구 목록과 최근 파일 몇 개를 출력해 연결을 확인한다.
+// 사전 준비: Google Cloud 콘솔에서 데스크톱 클라이언트를 만들어 .env 에 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
 // 사용: go run ./cmd/drive-login   (토큰이 있으면 로그인 없이 확인만)   go run ./cmd/drive-login -relogin
 package main
 

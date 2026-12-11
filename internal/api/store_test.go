@@ -215,7 +215,7 @@ func TestPostgresJobsContract(t *testing.T) {
 	testJobsContract(t, ps)
 }
 
-// U13c 에서 만든 표(job_id 열이 없는)에도 Migrate 가 열을 더해 준다.
+// 예전에 만든 표(job_id 열이 없는)에도 Migrate 가 열을 더해 준다.
 func TestPostgresMigrateUpgradesOldSubmissionsTable(t *testing.T) {
 	ps, db := newPostgresStore(t)
 	ctx := context.Background()

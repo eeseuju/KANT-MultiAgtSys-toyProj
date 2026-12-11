@@ -10,7 +10,7 @@ import (
 	"hrscreener/internal/domain"
 )
 
-// MemoryStore 는 메모리에만 저장한다. 프로그램을 끄면 사라진다.
+// [어댑터] MemoryStore 는 메모리에만 저장한다. 프로그램을 끄면 사라진다.
 type MemoryStore struct {
 	mu       sync.Mutex
 	keys     map[string]string
@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS submissions (
 	resume_file TEXT        NOT NULL,
 	created_at  TIMESTAMPTZ NOT NULL
 );
--- U13c 에서 만든 표에도 열을 더한다. 이미 있으면 아무 일도 하지 않는다.
+-- 예전에 만든 표에도 열을 더한다. 이미 있으면 아무 일도 하지 않는다.
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS job_id TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS jobs (
 	id          TEXT        PRIMARY KEY,
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS dedupe_keys (
 	thread_id TEXT NOT NULL
 )`
 
-// PostgresStore 는 접수 기록을 PostgreSQL 에 저장한다. 서버를 다시 켜도 남는다.
+// [어댑터] PostgresStore 는 접수 기록을 PostgreSQL 에 저장한다. 서버를 다시 켜도 남는다.
 type PostgresStore struct{ db *sql.DB }
 
 var _ domain.Store = (*PostgresStore)(nil)

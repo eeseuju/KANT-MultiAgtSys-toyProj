@@ -1,4 +1,4 @@
-// server: 이력서 접수와 결과 조회 API
+// [진입점] server: 이력서 접수와 결과 조회 API
 // 필수 환경 변수: LLM_BASE_URL, LLM_API_KEY.
 package main
 

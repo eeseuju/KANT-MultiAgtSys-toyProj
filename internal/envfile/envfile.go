@@ -1,4 +1,4 @@
-// Package envfile 은 .env 파일의 KEY=VALUE 줄을 환경 변수로 올린다.
+// [어댑터] Package envfile 은 .env 파일의 KEY=VALUE 줄을 환경 변수로 올린다.
 package envfile
 
 import (
@@ -12,7 +12,7 @@ import (
 
 // Load 는 path 의 값을 환경 변수로 올린다. 파일이 없으면 아무 일도 하지 않는다.
 // 이미 정해진 환경 변수는 덮어쓰지 않는다(터미널에서 직접 준 값이 .env 보다 우선).
-// shortcut: 따옴표 안의 줄바꿈, 변수 치환(${X}), 줄 끝 주석은 지원하지 않는다. 필요해지면 godotenv 를 쓴다.
+// 따옴표 안의 줄바꿈, 변수 치환(${X}), 줄 끝 주석은 지원하지 않는다. 필요해지면 godotenv 를 쓴다.
 func Load(path string) error {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {

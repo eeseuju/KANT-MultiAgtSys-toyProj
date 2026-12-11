@@ -1,4 +1,4 @@
-// echo-client: echo-mcp 서버에 붙어 도구 목록을 보고 echo 를 한 번 호출한다.
+// [진입점] echo-client: echo-mcp 서버에 붙어 도구 목록을 보고 echo 를 한 번 호출한다.
 package main
 
 import (

@@ -1,4 +1,4 @@
-// Package prompts 는 LLM 에 주는 지시문을 담는다.
+// [도메인] Package prompts 는 LLM 에 주는 지시문을 담는다.
 // 기본은 실행 파일에 포함한 파일이고, Langfuse 에서 가져오는 구현은 internal/langfuse 에 있다.
 package prompts
 

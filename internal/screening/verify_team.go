@@ -11,7 +11,7 @@ import (
 	"hrscreener/internal/engine"
 )
 
-// SalaryChecker 는 연차와 희망 연봉(만원)으로 사내 연봉 밴드와 비교한 결과를 돌려준다. 초안이며 U10 에서 MCP 도구로 확정된다.
+// SalaryChecker 는 연차와 희망 연봉(만원)으로 사내 연봉 밴드와 비교한 결과를 돌려준다. 구현은 mcpclient 의 연봉 MCP 클라이언트다.
 type SalaryChecker interface {
 	Check(ctx context.Context, yearsOfExp, desiredSalaryManWon int) (string, error)
 }

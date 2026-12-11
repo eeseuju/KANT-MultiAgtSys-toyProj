@@ -18,7 +18,8 @@ import (
 const notionCreatePages = "notion-create-pages"
 
 // Notion 은 결과를 Notion 데이터베이스의 행(지원자 한 명 = 페이지 하나)으로 발행한다. publish.Publisher 를 만족한다.
-// 호출할 때마다 연결하고 닫는다. 같은 접수를 두 번 발행하면 행이 두 개 생긴다. (shortcut: 재시도 중복 방지는 없다, 필요해지면 접수 ID 로 먼저 조회한다)
+// 호출할 때마다 연결하고 닫는다. 같은 접수를 두 번 발행하면 행이 두 개 생긴다.
+// 재시도 중복 방지는 없다, 필요해지면 접수 ID 로 먼저 조회한다.
 type Notion struct {
 	Endpoint     string            // 예: https://mcp.notion.com/mcp
 	DataSourceID string            // 행을 넣을 데이터 소스 ID (cmd/notion-setup 이 알려 준다)

@@ -1,4 +1,4 @@
-// trace-demo 는 가짜 LLM 으로 심사 그래프를 한 번 돌리고, 그 추적을 Langfuse 로 보낸다.
+// [진입점] trace-demo 는 가짜 LLM 으로 심사 그래프를 한 번 돌리고, 그 추적을 Langfuse 로 보낸다.
 // LLM 쿼터를 쓰지 않고 추적 화면을 확인하는 용도다.
 // 실행: go run ./cmd/trace-demo   (LANGFUSE_HOST, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY 가 환경에 있어야 한다)
 //

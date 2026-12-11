@@ -1,4 +1,4 @@
-// Package salarymcp 는 사내 연봉 밴드를 알려 주는 MCP 서버다. 밴드 표는 이 파일 안의 고정 값이다. (가상의 숫자)
+// [서비스] Package salarymcp 는 사내 연봉 밴드를 알려 주는 MCP 서버다. 밴드 표는 이 파일 안의 고정 값이다. (가상의 숫자)
 package salarymcp
 
 import (

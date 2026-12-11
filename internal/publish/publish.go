@@ -1,4 +1,4 @@
-// Package publish 는 심사 결과를 내보내는 곳이다. 지금은 파일, U14 에서 Notion 이 추가된다.
+// [어댑터] Package publish 는 심사 결과를 내보내는 곳이다. 파일과 Notion 데이터베이스로 내보낸다.
 package publish
 
 import (

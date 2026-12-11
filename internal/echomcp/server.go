@@ -1,4 +1,4 @@
-// Package echomcp 는 U01 "작은 시험"용 MCP 서버다. 도구는 echo 하나뿐이다.
+// [서비스] Package echomcp 는 "작은 시험"용 MCP 서버다. 도구는 echo 하나뿐이다.
 package echomcp
 
 import (

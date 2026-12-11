@@ -1,4 +1,4 @@
-// notion-setup 은 로그인한 Notion 워크스페이스에 지원자 목록 데이터베이스를 한 번 만든다.
+// [진입점] notion-setup 은 로그인한 Notion 워크스페이스에 지원자 목록 데이터베이스를 한 번 만든다.
 // 사용: go run ./cmd/notion-setup            (워크스페이스 최상위에 비공개로 만든다)
 //
 //	go run ./cmd/notion-setup -parent <페이지 ID>  (그 페이지 아래에 만든다)

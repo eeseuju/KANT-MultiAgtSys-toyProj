@@ -326,7 +326,7 @@ func TestPDFMagicAndRealPDF(t *testing.T) {
 	}
 }
 
-// ---- U13b: 중복, 요청 제한, 동시 심사 수 ----
+// ---- 중복, 요청 제한, 동시 심사 수 ----
 
 func fileCount(t *testing.T, dir string) int {
 	t.Helper()

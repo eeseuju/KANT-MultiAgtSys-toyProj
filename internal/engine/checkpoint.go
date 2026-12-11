@@ -35,7 +35,7 @@ type Checkpointer interface {
 	List(ctx context.Context, threadID string) ([]Checkpoint, error)
 }
 
-// MemorySaver 는 메모리에만 저장하는 Checkpointer. 프로그램이 끝나면 사라진다.
+// [어댑터] MemorySaver 는 메모리에만 저장하는 Checkpointer. 프로그램이 끝나면 사라진다.
 type MemorySaver struct {
 	mu    sync.Mutex
 	items []Checkpoint

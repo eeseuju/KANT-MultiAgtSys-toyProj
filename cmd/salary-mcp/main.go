@@ -1,4 +1,4 @@
-// salary-mcp: 연봉 밴드 확인 도구를 Streamable HTTP 로 제공하는 서버 (U10)
+// [진입점] salary-mcp: 연봉 밴드 확인 도구를 Streamable HTTP 로 제공하는 서버
 package main
 
 import (

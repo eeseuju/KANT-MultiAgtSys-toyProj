@@ -1,4 +1,4 @@
-// Package langfuse 는 Langfuse REST API 의 클라이언트다.
+// [어댑터] Package langfuse 는 Langfuse REST API 의 클라이언트다.
 package langfuse
 
 import (

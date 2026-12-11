@@ -1,4 +1,4 @@
-// salary-client: salary-mcp 서버에 연차와 희망 연봉(만원)을 보내 결과를 한 줄로 본다. (U10)
+// [진입점] salary-client: salary-mcp 서버에 연차와 희망 연봉(만원)을 보내 결과를 한 줄로 본다.
 // 사용: go run ./cmd/salary-client 5 6500
 package main
 

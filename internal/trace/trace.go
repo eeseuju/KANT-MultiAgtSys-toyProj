@@ -1,4 +1,4 @@
-// Package trace 는 실행 추적의 뼈대다. 일(span)을 트리로 모아 Exporter 에게 넘기기만 하고, Langfuse 를 모른다.
+// [어댑터] Package trace 는 실행 추적의 뼈대다. 일(span)을 트리로 모아 Exporter 에게 넘기기만 하고, Langfuse 를 모른다.
 // 기록하는 것은 이름, 시각, 성공·실패, 모델, 토큰 수, 프롬프트 이름뿐이다. 입력과 출력(이력서 본문, LLM 답)은 기록하지 않는다.
 package trace
 

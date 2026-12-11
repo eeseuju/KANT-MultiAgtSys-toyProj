@@ -26,7 +26,7 @@ var (
 	drivePath = regexp.MustCompile(`/(?:d|folders)/([A-Za-z0-9_-]{10,100})`)
 )
 
-// DriveFileID 는 파일(또는 폴더) ID 그대로, 또는 Drive/Docs 링크(.../d/<ID>/..., .../folders/<ID>, ?id=<ID>)에서 ID 를 꺼낸다.
+// [응용] DriveFileID 는 파일(또는 폴더) ID 그대로, 또는 Drive/Docs 링크(.../d/<ID>/..., .../folders/<ID>, ?id=<ID>)에서 ID 를 꺼낸다.
 func DriveFileID(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	if driveID.MatchString(s) {
@@ -45,7 +45,7 @@ func DriveFileID(s string) (string, bool) {
 	return "", false
 }
 
-// staffImport 는 Drive 파일을 읽어 이력서로 접수한다(담당자 전용). 읽은 글자를 .txt 로 저장하고 업로드와 같은 길로 간다.
+// [표현·응용] staffImport 는 Drive 파일을 읽어 이력서로 접수한다(담당자 전용). 읽은 글자를 .txt 로 저장하고 업로드와 같은 길로 간다.
 // Drive 파일 ID 를 아무나 보낼 수 있으면 담당자의 Drive 를 읽게 되므로 공개 접수에는 두지 않는다.
 func (s *Server) staffImport(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Drive == nil {
@@ -88,7 +88,7 @@ func (s *Server) staffImport(w http.ResponseWriter, r *http.Request) {
 	s.accept(w, r, role, strings.TrimSpace(in.JobID), jd, scope, ".txt", data, in.SkipSalary)
 }
 
-// driveFiles 는 담당자가 화면에서 고를 Drive 파일 목록이다(최근 파일, 또는 ?q= 로 제목 검색).
+// [표현] driveFiles 는 담당자가 화면에서 고를 Drive 파일 목록이다(최근 파일, 또는 ?q= 로 제목 검색).
 func (s *Server) driveFiles(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Drive == nil {
 		writeErr(w, http.StatusNotImplemented, "Drive 연동이 꺼져 있습니다 (서버에 Drive 로그인 설정이 없습니다)")

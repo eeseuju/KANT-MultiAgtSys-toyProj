@@ -15,7 +15,7 @@ import (
 	"hrscreener/internal/screening"
 )
 
-// progress 는 마지막 체크포인트로 심사가 어디까지 왔는지 알려 준다.
+// [응용] progress 는 마지막 체크포인트로 심사가 어디까지 왔는지 알려 준다.
 // status: pending(아직 기록 없음), running, done, failed. stage: 화면에 보여 줄 단계.
 func progress(cp *engine.Checkpoint) (status, stage string) {
 	if cp == nil {
@@ -41,7 +41,7 @@ func progress(cp *engine.Checkpoint) (status, stage string) {
 	return "running", "intake"
 }
 
-// staffOnly 는 Authorization: Bearer <토큰> 이 맞을 때만 next 를 부른다.
+// [표현] staffOnly 는 Authorization: Bearer <토큰> 이 맞을 때만 next 를 부른다.
 // 틀린 시도가 IP 하나에서 1분에 10번을 넘으면 맞는 토큰이어도 그 분 동안은 받지 않는다(토큰 맞히기를 늦춘다).
 // isStaff 는 요청이 맞는 담당자 토큰을 들고 있는지만 본다(실패를 세지 않는다).
 func (s *Server) isStaff(r *http.Request) bool {
@@ -50,6 +50,7 @@ func (s *Server) isStaff(r *http.Request) bool {
 	return s.staffOn && ok && subtle.ConstantTimeCompare(got[:], s.staffHash[:]) == 1
 }
 
+// [표현] 담당자 토큰을 확인하는 감싸기. 실패가 쌓이면 429 를 쓴다.
 func (s *Server) staffOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
@@ -97,7 +98,7 @@ type staffDetail struct {
 	FailedAt               string              `json:"failed_at,omitempty"` // 실패한 노드 이름
 }
 
-// load 는 접수 기록과 마지막 체크포인트로 항목을 만든다. 상태가 아직 없으면 state 는 nil.
+// [응용] load 는 접수 기록과 마지막 체크포인트로 항목을 만든다. 상태가 아직 없으면 state 는 nil.
 func (s *Server) load(r *http.Request, sub domain.Submission) (staffItem, *screening.CandidateScreeningState, *engine.Checkpoint, error) {
 	cp, err := s.cfg.Saver.LoadLatest(r.Context(), sub.ID)
 	if err != nil {
@@ -148,6 +149,7 @@ func (s *Server) mergeBranches(r *http.Request, id string, st *screening.Candida
 	return nil
 }
 
+// [표현] 담당자용 접수 목록.
 func (s *Server) staffList(w http.ResponseWriter, r *http.Request) {
 	limit, ok := parseLimit(w, r)
 	if !ok {
@@ -172,6 +174,7 @@ func (s *Server) staffList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"submissions": items})
 }
 
+// [표현] 담당자용 접수 상세(진행 단계, 판단 내용).
 func (s *Server) staffDetail(w http.ResponseWriter, r *http.Request) {
 	sub, err := s.store.Get(r.Context(), r.PathValue("thread_id"))
 	if err != nil {
@@ -209,7 +212,7 @@ func (s *Server) staffDetail(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-// parseLimit 는 ?limit= 을 읽는다. 없으면 50. 1~200 이 아니면 400 을 쓰고 false.
+// [표현] parseLimit 는 ?limit= 을 읽는다. 없으면 50. 1~200 이 아니면 400 을 쓰고 false.
 func parseLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
 	v := r.URL.Query().Get("limit")
 	if v == "" {

@@ -20,10 +20,10 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 	PRIMARY KEY (thread_id, step)
 )`
 
-// addPatchColumn 은 U08 이전에 만든 테이블에 patch 열을 더한다. 이미 있으면 아무 일도 하지 않는다.
+// addPatchColumn 은 patch 열이 생기기 전에 만든 테이블에 patch 열을 더한다. 이미 있으면 아무 일도 하지 않는다.
 const addPatchColumn = `ALTER TABLE checkpoints ADD COLUMN IF NOT EXISTS patch JSONB`
 
-// PostgresSaver 는 체크포인트를 PostgreSQL 에 저장하는 Checkpointer
+// [어댑터] PostgresSaver 는 체크포인트를 PostgreSQL 에 저장하는 Checkpointer
 type PostgresSaver struct {
 	db *sql.DB
 }

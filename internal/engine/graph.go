@@ -1,4 +1,4 @@
-// Package engine 은 심사 도메인을 모르는 범용 그래프 엔진이다.
+// [범용 기반] Package engine 은 심사 도메인을 모르는 범용 그래프 엔진이다.
 package engine
 
 import (

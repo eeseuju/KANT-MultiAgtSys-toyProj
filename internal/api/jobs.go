@@ -26,7 +26,7 @@ type jobView struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-// readJobInput 은 공고 등록과 수정이 같이 쓰는 본문 읽기와 검사다. 틀리면 응답을 쓰고 ok=false.
+// [표현] readJobInput 은 공고 등록과 수정이 같이 쓰는 본문 읽기와 검사다. 틀리면 응답을 쓰고 ok=false.
 func readJobInput(w http.ResponseWriter, r *http.Request) (title, desc string, ok bool) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	if err != nil {
@@ -65,7 +65,7 @@ func readJobInput(w http.ResponseWriter, r *http.Request) (title, desc string, o
 	return title, desc, true
 }
 
-// createJob 은 담당자가 공고를 등록한다.
+// [표현] createJob 은 담당자가 공고를 등록한다.
 func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 	title, desc, ok := readJobInput(w, r)
 	if !ok {
@@ -80,7 +80,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"job_id": j.ID})
 }
 
-// updateJob 은 공고의 제목과 본문을 바꾼다. 이미 낸 접수는 그때의 본문을 복사해 뒀으므로 영향이 없다.
+// [표현] updateJob 은 공고의 제목과 본문을 바꾼다. 이미 낸 접수는 그때의 본문을 복사해 뒀으므로 영향이 없다.
 func (s *Server) updateJob(w http.ResponseWriter, r *http.Request) {
 	title, desc, ok := readJobInput(w, r)
 	if !ok {
@@ -99,7 +99,7 @@ func (s *Server) updateJob(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// listJobs 는 누구나 본다. 공고는 원래 공개하는 글이다. 목록에는 본문을 싣지 않는다.
+// [표현] listJobs 는 누구나 본다. 공고는 원래 공개하는 글이다. 목록에는 본문을 싣지 않는다.
 func (s *Server) listJobs(w http.ResponseWriter, r *http.Request) {
 	limit, ok := parseLimit(w, r)
 	if !ok {
@@ -118,6 +118,7 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"jobs": out})
 }
 
+// [표현] 공고 한 건을 돌려준다.
 func (s *Server) getJob(w http.ResponseWriter, r *http.Request) {
 	j, err := s.store.GetJob(r.Context(), r.PathValue("job_id"))
 	if err != nil {

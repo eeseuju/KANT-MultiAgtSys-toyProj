@@ -1,4 +1,4 @@
-// Package notionauth 는 Notion 호스팅 MCP 서버의 OAuth 로그인과 토큰 저장을 맡는다.
+// [어댑터] Package notionauth 는 Notion 호스팅 MCP 서버의 OAuth 로그인과 토큰 저장을 맡는다.
 // 로그인은 사람이 브라우저로 한 번(cmd/notion-login), 서버는 저장된 토큰을 읽어 쓰고 갱신한다.
 package notionauth
 

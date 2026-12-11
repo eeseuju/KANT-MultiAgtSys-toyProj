@@ -1,4 +1,4 @@
-// Package googleauth 는 Google Drive MCP 서버의 OAuth 로그인과 토큰 저장을 맡는다.
+// [어댑터] Package googleauth 는 Google Drive MCP 서버의 OAuth 로그인과 토큰 저장을 맡는다.
 // Notion(notionauth)과 달리 Google 은 미리 만든 클라이언트(GOOGLE_CLIENT_ID/SECRET)로 로그인한다.
 // 로그인은 사람이 브라우저로 한 번(cmd/drive-login), 서버는 저장된 토큰을 읽어 쓰고 갱신한다.
 package googleauth

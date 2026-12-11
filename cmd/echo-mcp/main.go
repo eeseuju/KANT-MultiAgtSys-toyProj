@@ -1,4 +1,4 @@
-// echo-mcp: echo 도구 하나를 Streamable HTTP 로 제공하는 서버 (U01 작은 시험)
+// [진입점] echo-mcp: echo 도구 하나를 Streamable HTTP 로 제공하는 서버 (작은 시험)
 package main
 
 import (

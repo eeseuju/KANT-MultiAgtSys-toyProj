@@ -1,4 +1,4 @@
-// Package llm 은 LLM 호출을 인터페이스 뒤에 숨긴다. 실제 구현(HTTPLlm, HTTP 로 부름)과 가짜 구현(Mock)이 있다.
+// [어댑터] Package llm 은 LLM 호출을 인터페이스 뒤에 숨긴다. 실제 구현(HTTPLlm, HTTP 로 부름)과 가짜 구현(Mock)이 있다.
 package llm
 
 import (

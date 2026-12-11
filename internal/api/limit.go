@@ -20,11 +20,12 @@ type hitWindow struct {
 	n     int
 }
 
+// [응용] 창 안의 횟수를 세는 요청 제한기를 만든다.
 func newLimiter(max int, window time.Duration, now func() time.Time) *limiter {
 	return &limiter{max: max, window: window, maxKeys: 10000, now: now, hits: map[string]*hitWindow{}}
 }
 
-// allow 는 허락 여부를 돌려준다. 거절이면 몇 초 뒤에 다시 오면 되는지도 돌려준다.
+// [응용] allow 는 허락 여부를 돌려준다. 거절이면 몇 초 뒤에 다시 오면 되는지도 돌려준다.
 func (l *limiter) allow(key string) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -48,7 +49,7 @@ func (l *limiter) allow(key string) (bool, time.Duration) {
 	return true, 0
 }
 
-// exceeded 는 key 가 지금 창에서 이미 max 번을 채웠는지 본다. 횟수를 올리지는 않는다.
+// [응용] exceeded 는 key 가 지금 창에서 이미 max 번을 채웠는지 본다. 횟수를 올리지는 않는다.
 // "실패한 횟수만 세는" 용도(allow 로 올리고 exceeded 로 막는다)에 쓴다.
 func (l *limiter) exceeded(key string) (bool, time.Duration) {
 	l.mu.Lock()

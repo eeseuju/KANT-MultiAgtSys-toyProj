@@ -1,4 +1,4 @@
-// Package mcpclient 는 심사 그래프가 쓰는 MCP 도구들의 클라이언트 어댑터다. MCP 를 아는 코드는 이곳에만 둔다.
+// [어댑터] Package mcpclient 는 심사 그래프가 쓰는 MCP 도구들의 클라이언트 어댑터다. MCP 를 아는 코드는 이곳에만 둔다.
 package mcpclient
 
 import (

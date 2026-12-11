@@ -1,4 +1,4 @@
-// prompt-get 은 Langfuse 에서 프롬프트 하나를 가져와 출력한다. 연동이 되는지 확인하는 용도다.
+// [진입점] prompt-get 은 Langfuse 에서 프롬프트 하나를 가져와 출력한다. 연동이 되는지 확인하는 용도다.
 // 실행: go run ./cmd/prompt-get tech
 package main
 
