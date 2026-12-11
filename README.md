@@ -79,6 +79,8 @@ KANT-MultiAgtSys-toyProj/
 └─ uploads/, out/, .tokens/                        # 실행에 따른 자동 생성 폴더 (이력서, 결과 파일, 로그인 토큰)
 ```
 
+<br>
+
 **[참고] 계층 구조**
 
 | 계층      | 위치                                                                                           | 내용                                                                                                       |
@@ -87,15 +89,16 @@ KANT-MultiAgtSys-toyProj/
 | 표현·응용 | `internal/api/`                                                                                | 접수, 중복 방어, 요청 제한, 공고, 담당자 인증                                                              |
 | 도메인    | `internal/domain/`, `internal/screening/`                                                      | 접수·공고와 저장소 약속, 심사 상태·결정·합의 규칙                                                          |
 | 범용 기반 | `internal/engine/`                                                                             | 심사 내용을 모르는 그래프 엔진                                                                             |
-| 어댑터    | `llm/`, `mcpclient/`, `publish/`, `source/`, `langfuse/`, `engine/postgres.go`, `api/store.go` | 모델, MCP, 파일, DB 같은 바깥 연동. 안쪽이 정한 인터페이스(`screening.Deps`, `domain.Store` 등)를 구현한다 |
+| 어댑터    | `llm/`, `mcpclient/`, `publish/`, `source/`, `langfuse/`, … | 인터페이스(`screening.Deps`, `domain.Store` 등) 구현하는 바깥 연동 |
 
 - 의존은 안쪽으로만 향한다. `cmd → api → screening → engine`, 어댑터는 인터페이스를 구현해서 `cmd`에서 끼워 넣는다.
-- `internal/api/`는 HTTP 핸들러(표현)와 접수 흐름(응용)이 한 패키지에 섞여 있다. 작은 프로젝트라 나누지 않았고, 테스트이 HTTP 기준으로 동작을 받쳐 준다.
-- 완전히 분리하지는 못했다. `publish.Dossier`에는 Notion 데이터베이스 열이 섞여 있고, 심사 상태에 화면 옵션(`skip_salary`)이 들어 있다.
+- 완전히 분리하지는 못했다.
+  - `publish.Dossier`에는 Notion 데이터베이스 열이 섞여 있고, 심사 상태에 화면 옵션(`skip_salary`)이 들어 있다.
+  - `internal/api/`는 HTTP 핸들러(표현)와 접수 흐름(응용)이 한 패키지에 섞여 있다. 작은 프로젝트라 나누지 않았다.
 
-**[참고] 계층과 의존 관계**
+<br>
 
-실선은 직접 호출, 점선은 안쪽이 정한 인터페이스(`⟨ ⟩`)를 어댑터가 구현해서 `cmd/server`에서 끼워 넣는 관계다.
+## 프로젝트 관계도
 
 ```mermaid
 ---
@@ -184,7 +187,7 @@ flowchart LR
 | 연동   | 연봉 밴드 MCP (직접 만든 서버) / Notion MCP (결과 DB) / Google Drive MCP (이력서 가져오기)         |
 | 모델   | 이미지 PDF를 지원하는 OpenAI 호환 `chat/completions` 형식이면 무엇이든                             |
 
-_※ 화면은 별도 프레임워크 없이 서버가 정적 파일(HTML, CSS, JS)로 내려 준다. 프론트 빌드 단계가 없다._
+_※ 화면은 별도 프레임워크 없이 서버가 정적 파일(HTML, CSS, JS)로 내려 준다. 프론트 빌드 단계가 없다._  
 _※ Podman을 사용한 특별한 이유는 없다. 이전 프로젝트는 kiri를 사용했기 때문에 또 다른 환경을 경험해보려했다._
 
 <br>
@@ -194,7 +197,7 @@ _※ Podman을 사용한 특별한 이유는 없다. 이전 프로젝트는 kiri
 ### 그래프 엔진 구현
 
 - Go에서 LangGraph에 대응하는 라이브러리를 쓰지 않고, 원리도 배울 겸 작은 그래프 엔진을 직접 만들었다.
-- 엔진은 `CandidateScreeningState`를 전혀 모른다. 제네릭 상태 타입만 알기 때문에 심사가 아닌 다른 그래프도 올릴 수 있다.
+- 엔진은 `CandidateScreeningState`를 모른다. 제네릭 상태 타입만 알기 때문에 심사가 아닌 다른 그래프도 올릴 수 있다.
 - 스트리밍과 Pregel 방식 스케줄링은 구현하지 않았다. 병렬 구간은 분기마다 체크포인트를 남기는 것까지만 만들었다.
 
 | LangGraph                            | 이 프로젝트                                   |
@@ -207,9 +210,7 @@ _※ Podman을 사용한 특별한 이유는 없다. 이전 프로젝트는 kiri
 | `AsyncPostgresSaver`                 | `PostgresSaver` (`pgx`)                       |
 | 이어서 실행                          | `Resume`                                      |
 
-<br>
-
-**[참고] 그래프 흐름**
+#### [참고] 그래프 흐름
 
 ```
 main_supervisor → teams[ verify_team ∥ debate_team ] → consensus ─ 합의 or 한도 ─→ publish_notion → END
@@ -218,46 +219,41 @@ main_supervisor → teams[ verify_team ∥ debate_team ] → consensus ─ 합�
 ```
 
 - `main_supervisor` : 입력(이력서 경로, 직무)을 확인하고 처음이면 두 팀으로, 재심의면 토론 팀만 다시 보낸다.
-
-- `verify_team` (서브그래프) : 이력서를 읽고(`read_resume`) → 사실을 뽑고(`extract_facts`: 이름, 연차, 희망 연봉) → 연봉 MCP 서버로 밴드와 비교한다(`check_salary`).
+- `verify_team` : 이력서를 읽고(`read_resume`) → 사실을 뽑고(`extract_facts`: 이름, 연차, 희망 연봉) → 연봉 MCP 서버로 밴드와 비교(`check_salary`)하는 서브그래프.
   - 연봉 검사기가 꺼져 있거나 연결이 안 되면 심사는 멈추지 않고 결과에 "검사기 비활성화"라고 남는다.
-
-- `debate_team` : 실무 리드와 인사 담당이 고루틴 둘로 돌며 채널로 메시지를 주고받는다. 점수와 의견을 낸다.
-  - 서류 검증 팀과 토론 팀은 서로 기다리지 않고 동시에 돈다. 한 분기가 끝나면 그 결과를 바로 체크포인트로 저장하므로, 서버가 죽었다 켜져도 끝난 분기는 다시 돌리지 않는다.
-
+- `debate_team` : 실무 리드와 인사 담당이 고루틴 둘로 돌며 채널로 메시지(점수와 의견)를 주고받는다.
+  - 서류 검증 팀과 토론 팀은 서로 기다리지 않고 동시에 돈다.
+  - 한 분기가 끝나면 그 결과를 바로 체크포인트로 저장하므로 서버가 죽었다 켜져도 끝난 분기는 다시 돌리지 않는다.
 - `consensus` : 두 평가를 보고 합의 여부와 최종 판정(합격 / 불합격 / 조건부합격), 면접 질문을 낸다. 의견이 갈리면 재심의로 돌아가고 최대 2번까지만 돈다. 한도에 닿으면 마지막 판단으로 단일 판정을 낸다.
-
-- `publish_notion` : 결과를 Notion 데이터베이스의 한 행으로 넣는다. Notion 설정이 없으면 `out/` 폴더에 문서 파일로 남긴다.
+- `publish_notion` : 결과를 Notion 데이터베이스의 행으로 넣는다. Notion 설정이 없으면 `out/` 폴더에 파일로 남긴다.
 
 <br>
 
 ### 이력서 읽기 (OCR)
 
-- 읽는 순서 : `.txt`는 그대로 읽고, `.pdf`는 먼저 들어 있는 글자를 뽑는다. 글자가 없는 PDF(스캔, 캡처)일 때만 아래 OCR로 넘어간다.
-  - 읽은 결과는 이력서 옆에 `<파일명>.ocr.txt`로 남겨 두어, 같은 파일을 다시 읽을 때 LLM을 또 부르지 않는다. 서류 검증 팀과 토론 팀이 동시에 읽어도 한 번만 부른다.
+- `.txt`는 그대로 읽고, `.pdf`는 먼저 들어 있는 글자를 뽑는다. 글자가 없는 PDF(스캔, 캡처)일 때만 아래 OCR로 넘어간다.
+  - 읽은 결과는 이력서 옆에 `<파일명>.ocr.txt`로 남겨 두어 같은 파일을 다시 읽을 때 LLM을 또 부르지 않는다.
+  - 서류 검증 팀과 토론 팀이 파일을 동시에 읽어도 한 번만 부른다.
 - 별도의 OCR 프로그램(Tesseract 등)을 설치하지 않았다. PDF 안의 JPEG 이미지를 꺼내 이미지를 지원하는 LLM에게 "보이는 글자를 그대로 옮겨 적어라"고 시킨다. (`internal/source/ocr.go`)
   - 따라서 이미지(쪽) 10장, 이미지 하나 4MB 한도를 지정했다. 한도를 넘으면 그 접수는 실패로 끝난다.
   - Google Drive에서 가져온 이력서는 이 경로를 거치지 않고 Drive가 뽑아 준 글자를 사용한다.
 
-<br>
+#### [참고] 이력서 처리
 
-**[참고] 이력서 처리**
-
-- 본 프로젝트는 학습 목적이므로 생년월일, 전화번호 같은 칸을 만들지 않는다. 받으면 보관과 삭제 책임이 따라와 위험 부담이 크다.
-  - 따라서 담당자는 별도의 로그인 없이 토큰 하나로 인증되며 환경 변수 `STAFF_TOKEN`(16자 이상)을 `Authorization: Bearer`로 보내면 통과한다.
-- 지원자는 접수 ID로 구분한다. 지원자 이름은 모델이 이력서에서 뽑은 값이라 겹치거나 틀릴 수 있다. 담당자의 후처리가 필요하다.
-  - 제출마다 서버가 무작위 접수 ID를 발급하고, 기록과 결과 문서를 이 ID로 묶습니다.
+- 학습 목적이므로 개인정보를 수집·처리하지 않는다. 개인정보를 받으면 보관과 삭제 책임이 따라와 위험 부담이 크다.
+  - 따라서 담당자는 별도의 로그인 없이 토큰 하나로 인증하며 환경 변수 `STAFF_TOKEN`(16자 이상)을 `Authorization: Bearer`로 보내면 통과한다.
+- 지원자는 접수 ID로 구분한다. 지원자 이름은 이력서에서 뽑은 값이라 틀릴 수 있다. 담당자의 후처리가 필요하다.
+  - 이력서 제출마다 서버가 무작위 접수 ID를 발급하고 기록과 결과 문서를 이 ID로 묶는다.
 - 같은 파일은 다시 심사하지 않는다. 직무(또는 공고)와 파일 내용의 해시가 같으면 기존 접수 ID를 돌려준다. 실패한 접수는 중복으로 보지 않는다.
-  - 지원자의 요청을 제한한다. IP당 분당 횟수를 넘으면 `429`, 동시에 도는 심사 자리가 없으면 `503`을 돌려준다. (`Retry-After` 포함)
+  - 지원자의 요청을 제한한다. 분당 요청 횟수를 넘으면 `429`, 동시 심사 여력이 없으면 `503`을 돌려준다. (`Retry-After` 포함)
 
 <br>
 
 ## 프로젝트 화면
 
 - 화면은 탭 두 개로 나뉜다. 담당자 토큰을 넣고 연결하면 접수 목록과 진행 화면에 작업 과정이 표현된다.
-- 헤더의 **Notion** 버튼은 결과가 쌓이는 Notion 데이터베이스로 가는 링크이고 `.env`에 `NOTION_DB_URL`이 있을 때만 보인다.
-
-- **서류 심사** : ① 서류 입력(채용 중인 직무 선택, 파일 올리기 또는 Google Drive에서 선택, 연봉 검사 켜기/끄기) → ② 지원서 접수 목록 → ③ 진행 상황 → ④ 판단 내용(점수, 토론, 합의 결과, 면접 질문)
+- 헤더의 **Notion** 버튼은 결과가 쌓이는 Notion 데이터베이스 링크이고 `.env`에 `NOTION_DB_URL`이 있을 때만 보인다.
+- **서류 심사** : ① 서류 입력 (채용 중인 직무 선택, 파일 올리기 또는 Google Drive에서 선택, 연봉 검사기 켜기/끄기) → ② 지원서 접수 목록 → ③ 진행 상황 (대시보드) → ④ 판단 내용 (점수, 토론, 합의 결과, 면접 질문)
 - **채용 공고** : 공고 등록·수정 화면. 공고 본문은 심사위원 프롬프트에 들어가지만 서류 검증(사실 추출)에는 들어가지 않는다.
 
 ![시연 화면](docs/scenario.gif)
@@ -278,7 +274,7 @@ main_supervisor → teams[ verify_team ∥ debate_team ] → consensus ─ 합�
 
 2. **담당자 토큰 생성**
 
-- 16자 이상의 무작위 문자열을 만들어 `.env`의 `STAFF_TOKEN`에 넣어야 화면과 API가 작동한다.
+    - 16자 이상의 무작위 문자열을 만들어 `.env`의 `STAFF_TOKEN`에 넣어야 화면과 API가 작동한다.
 
 ```
 openssl rand -hex 16
@@ -286,8 +282,8 @@ openssl rand -hex 16
 
 3. **Postgres DB 생성**
 
-- `deploy/hr-pg.env.example.yaml`을 `deploy/hr-pg.env.yaml`로 복사하고 `.env`의 `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`와 같은 값을 채워 아래 명령어를 한 번만 실행한다.
-- `DATABASE_URL`은 `postgres://사용자:비밀번호@127.0.0.1:5432/DB이름` 형식이다. 끄려면 `podman kube down deploy/hr-pg.yaml`을 실행한다. (데이터 볼륨 `hr-pg-data`는 유지)
+    - `deploy/hr-pg.env.example.yaml`을 `deploy/hr-pg.env.yaml`로 복사하고 `.env`의 `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`와 같은 값을 채워 아래 명령어를 한 번만 실행한다.
+    - `DATABASE_URL`은 `postgres://사용자:비밀번호@127.0.0.1:5432/DB이름` 형식이다. 끄려면 `podman kube down deploy/hr-pg.yaml`을 실행한다. (데이터 볼륨 `hr-pg-data`는 유지)
 
 ```
 podman kube play --replace deploy/hr-pg.env.yaml deploy/hr-pg.yaml
@@ -295,10 +291,10 @@ podman kube play --replace deploy/hr-pg.env.yaml deploy/hr-pg.yaml
 
 4. **Langfuse 생성·연결**
 
-- `bash deploy/langfuse/init-secrets.sh`로 비밀 값을 만든 뒤 `podman kube play --replace deploy/langfuse/.env.secret.yaml deploy/langfuse/langfuse.yaml`을 실행한다.
-- 화면(http://localhost:3000)에서 만든 프로젝트의 키를 `.env`의 `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`에 넣고 `go run ./cmd/prompt-seed`로 프롬프트를 올린다.
-- 프롬프트 파일을 고친 뒤에는 이 명령을 다시 실행해야 Langfuse에 반영된다. Langfuse 화면에서 직접 고쳐도 된다.
-- 본 프로젝트에서는 학습 및 개발 목적으로 Langfuse를 클라우드 서비스가 아닌 로컬 인프라로 사용한다.
+    - `bash deploy/langfuse/init-secrets.sh`로 비밀 값을 만든 뒤 `podman kube play --replace deploy/langfuse/.env.secret.yaml deploy/langfuse/langfuse.yaml`을 실행한다.
+    - 화면(http://localhost:3000)에서 만든 프로젝트의 키를 `.env`의 `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`에 넣고 `go run ./cmd/prompt-seed`로 프롬프트를 올린다.
+    - 프롬프트 파일을 고친 뒤에는 이 명령을 다시 실행해야 Langfuse에 반영된다. Langfuse 화면에서 직접 고쳐도 된다.
+    - 본 프로젝트에서는 학습 및 개발 목적으로 Langfuse를 클라우드 서비스가 아닌 로컬 인프라로 사용한다.
 
 5. **실행** : Postgres와 Langfuse를 켜고, 연봉 MCP 서버를 같이 띄운 뒤, 서버를 실행하는 스크립트를 켠다.
 
